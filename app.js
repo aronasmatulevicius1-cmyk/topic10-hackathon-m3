@@ -977,6 +977,19 @@
   $('#ovConfirm').onclick = confirmOverride;
   addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeOverride(); $('#confirmModal').hidden = true; } });
 
+  // GitHub Pages lets browsers keep an old copy of the page for up to 10 minutes.
+  // Ask the server which version is current and reload once if this copy is older.
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+    .then((r) => r.json())
+    .then(({ v }) => {
+      const key = 'mw-reloaded-for-' + v;
+      if (v && window.MW_VERSION && v !== window.MW_VERSION && !sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, '1');
+        location.reload();
+      }
+    })
+    .catch(() => { /* offline: keep the copy we have */ });
+
   window.matchMedia('(max-width: 700px)').addEventListener('change', renderHeader);
   window.__skt = { get state() { return state; }, decide };
   renderAll(0); // every visit opens on the title page
