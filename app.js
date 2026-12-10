@@ -689,7 +689,7 @@
       doc.className = 'pdf-doc';
       // Usable A4 width at 96 dpi after 12 mm side margins: 273 mm landscape, 186 mm portrait.
       doc.style.width = landscape ? '1030px' : '700px';
-      doc.innerHTML = `<div class="pdf-head"><div class="t"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Stop, Keep, Test: ${name}</div>
+      doc.innerHTML = `<div class="pdf-head"><div class="t"><img class="logo" src="logo.png" alt="">Stop, Keep, Test: ${name}</div>
         <div class="m">${esc(state.company || 'Unnamed company')}${state.period ? ', ' + esc(state.period) : ''}<br>Exported ${timeStr(nowIso())}</div></div>`;
       doc.appendChild(clone);
 
