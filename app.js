@@ -1,13 +1,13 @@
-/* Stop · Keep · Test — evidence-based channel budgeting
+/* Stop, Keep, Test: channel budget review
  * Topic 10 Hackathon, challenge M3 "Where should the money go?"
  *
- * Course theory built into the app:
+ * Course model in the app:
  *  - Decision criteria with weights, chosen before the options are compared
  *  - A pass mark set in advance: scores stay hidden until the rules are locked,
- *    and changing the rules after seeing results is written into the decision record
- *  - Decisions under risk (measured channels → scored) vs uncertainty (no data → small capped test)
- *  - Sunk cost and escalation of commitment: overruling a STOP needs a reason, and biased reasons are named
- *  - Max retests: a channel can't be "given one more chance" forever
+ *    and changing the rules after seeing results is written into the record
+ *  - Risk (measured channels are scored) vs uncertainty (no data: small capped test)
+ *  - Sunk cost and escalation of commitment: overruling a stop needs a reason,
+ *    biased reasons are named, and the retest limit ends "one more chance"
  */
 (() => {
   'use strict';
@@ -15,17 +15,14 @@
   const STORE_KEY = 'stop-keep-test.v1';
 
   const CRITERIA = [
-    { key: 'roas', name: 'Return on ad spend', desc: 'Revenue per €1 vs the target ROAS' },
-    { key: 'cpa', name: 'Cost per new customer', desc: 'Actual cost vs the target' },
-    { key: 'trend', name: 'Trend', desc: 'New customers vs previous period' },
-    { key: 'fit', name: 'Strategic fit', desc: 'Reaches our segment, fits the brand (1–5)' },
+    { key: 'roas', name: 'Revenue per €1 (ROAS)' },
+    { key: 'cpa', name: 'Cost per new customer' },
+    { key: 'trend', name: 'Customer trend' },
+    { key: 'fit', name: 'Strategic fit' },
   ];
 
-  const EVIDENCE = {
-    measured: 'Measured (tracked)',
-    estimated: 'Estimated',
-    none: 'None (new / untracked)',
-  };
+  const EVIDENCE = { measured: 'Measured', estimated: 'Estimated', none: 'None' };
+  const MODE = { risk: 'Measured', estimate: 'Estimated', uncertainty: 'No data' };
 
   const DEFAULT_RULES = {
     budget: 60000, targetRoas: 3, targetCpa: 30, margin: 45,
@@ -33,46 +30,47 @@
     passMark: 60, stopLine: 40, maxRetests: 1, testPerChannel: 5, testTotal: 15,
   };
 
-  const OVERRIDE_REASONS = [
+  const REASONS = [
     {
-      key: 'sunk', label: 'We have already invested too much in it to stop now',
+      key: 'sunk', label: 'We have already invested too much to stop now.',
       kind: 'keep', bias: 'Sunk cost fallacy',
-      feedback: 'The money already spent is gone whether you keep the channel or stop it, so it can\'t justify the next euro. Ask only: "Would we start paying for this channel today, knowing what we know?"',
+      text: 'Money already spent is gone whether you keep the channel or not. The only question is whether you would start paying for it today.',
     },
     {
-      key: 'habit', label: 'It is what we did last year, and it used to work',
-      kind: 'keep', bias: 'Last year\'s habit (status quo)',
-      feedback: 'This period\'s evidence is exactly what the pass mark tested, and the channel failed it. "It used to work" is the habit this tool exists to break.',
+      key: 'habit', label: 'We used it last year and it worked then.',
+      kind: 'keep', bias: 'Status quo bias',
+      text: 'This period\'s results are what the pass mark tested, and the channel failed it. Last year is not evidence for next year.',
     },
     {
-      key: 'face', label: 'Stopping it would admit our earlier decision was wrong',
+      key: 'face', label: 'Stopping would admit our earlier decision was wrong.',
       kind: 'keep', bias: 'Escalation of commitment',
-      feedback: 'Throwing more money at a choice to justify the first decision is escalation of commitment. Stopping on evidence is good management, not a failure.',
+      text: 'Spending more to justify an earlier choice is escalation of commitment. Stopping on evidence is a sound decision.',
     },
     {
-      key: 'contract', label: 'We are locked into a contract for next period',
+      key: 'contract', label: 'We are under contract for next period.',
       kind: 'contract', bias: null,
-      feedback: 'Not a bias, if the money truly can\'t be recovered. The channel keeps only the amount already committed, and no new money. Plan the exit for when the contract ends.',
+      text: 'Not a bias if the money cannot be recovered. The channel keeps only the committed amount and no new money. Plan the exit.',
     },
     {
-      key: 'evidence', label: 'There is NEW evidence that it will improve',
+      key: 'evidence', label: 'We have new evidence that it will improve.',
       kind: 'test', bias: null,
-      feedback: 'A legitimate reason, but evidence needs testing. The channel becomes a capped TEST (its last chance) and is judged against the same pass mark next period.',
+      text: 'A valid reason, but it still needs testing. The channel becomes a final test with a capped budget and the same pass mark.',
     },
   ];
 
-  // ------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------- helpers
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
   const uid = () => Math.random().toString(36).slice(2, 10);
   const nowIso = () => new Date().toISOString();
-  const eur = (v) => (v === null || v === undefined || !isFinite(v)) ? '—'
-    : (v < 0 ? '−€' : '€') + Math.round(Math.abs(v)).toLocaleString('en-US');
-  const fmt = (v, d = 1) => (v === null || !isFinite(v)) ? '—' : v.toFixed(d);
-  const pct = (v) => (v === null || !isFinite(v)) ? '—' : (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
+  const NA = 'n/a';
+  const eur = (v) => (v === null || v === undefined || !isFinite(v)) ? NA
+    : (v < 0 ? '-€' : '€') + Math.round(Math.abs(v)).toLocaleString('en-US');
+  const fmt = (v, d = 1) => (v === null || !isFinite(v)) ? NA : v.toFixed(d);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const timeStr = (iso) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
   function demoState() {
     const ch = (name, spend, revenue, customers, prev, fit, evidence, below = 0) =>
@@ -82,9 +80,7 @@
       period: 'Q1 2027',
       step: 1,
       rules: structuredClone(DEFAULT_RULES),
-      locked: null,
-      lastLockedRules: null,
-      resultsSeen: false,
+      locked: null, lastLockedRules: null, resultsSeen: false,
       channels: [
         ch('Google Search ads', 15000, 63000, 700, 640, 4, 'measured'),
         ch('Instagram influencers', 12000, 30000, 300, 280, 5, 'estimated'),
@@ -105,22 +101,23 @@
       rules: { ...structuredClone(DEFAULT_RULES), budget: 0 },
       locked: null, lastLockedRules: null, resultsSeen: false,
       channels: [{ id: uid(), name: '', spend: 0, revenue: 0, customers: 0, prev: 0, fit: 3, evidence: 'measured', below: 0, override: null }],
-      log: [{ t: nowIso(), kind: 'info', text: 'Started a new, empty decision.' }],
+      log: [{ t: nowIso(), kind: 'info', text: 'New decision started.' }],
     };
   }
 
   let state;
   try { state = JSON.parse(localStorage.getItem(STORE_KEY)) || demoState(); } catch { state = demoState(); }
-  const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { /* private mode */ } };
+  const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { /* storage blocked */ } };
   const addLog = (kind, text) => { state.log.push({ t: nowIso(), kind, text }); };
 
-  // ------------------------------------------------------------------ model
+  // ------------------------------------------------------------- model
   function metrics(c, r) {
-    const roas = c.spend > 0 ? c.revenue / c.spend : null;
-    const cpa = c.customers > 0 ? c.spend / c.customers : null;
-    const profit = c.revenue * (r.margin / 100) - c.spend;
-    const trend = c.prev > 0 ? (c.customers - c.prev) / c.prev : null;
-    return { roas, cpa, profit, trend };
+    return {
+      roas: c.spend > 0 ? c.revenue / c.spend : null,
+      cpa: c.customers > 0 ? c.spend / c.customers : null,
+      profit: c.revenue * (r.margin / 100) - c.spend,
+      trend: c.prev > 0 ? (c.customers - c.prev) / c.prev : null,
+    };
   }
 
   function scoreChannel(c, r) {
@@ -145,33 +142,31 @@
     const rows = state.channels.map((c) => {
       const { m, parts, score } = scoreChannel(c, r);
       const mode = c.evidence === 'none' ? 'uncertainty' : c.evidence === 'estimated' ? 'estimate' : 'risk';
-      let auto, why, cause = '';
+      const s = score === null ? null : Math.round(score);
+      let auto, why;
       if (c.evidence === 'none' || score === null) {
-        auto = 'TEST'; cause = 'uncertainty';
-        why = 'No reliable outcome data, so this is a decision under <b>uncertainty</b>. Scoring it would be guessing. Run a small, capped test and judge it against the same pass mark next period.';
+        auto = 'TEST';
+        why = 'No data to score, so this is a decision under uncertainty. Small capped test.';
       } else if (score >= r.passMark) {
         auto = 'KEEP';
-        why = `Scores <b>${Math.round(score)}</b>, above the pass mark of ${r.passMark}. ROAS ${fmt(m.roas)}× vs target ${r.targetRoas}×; cost per customer ${eur(m.cpa)} vs ${eur(r.targetCpa)}.`;
+        why = `Passed. ROAS ${fmt(m.roas)}x against a target of ${r.targetRoas}x.`;
       } else if (score < r.stopLine) {
-        auto = 'STOP'; cause = 'score';
-        why = `Scores <b>${Math.round(score)}</b>, below the stop line of ${r.stopLine}. ROAS ${fmt(m.roas)}× vs target ${r.targetRoas}×; profit after ads ${eur(m.profit)}.`;
+        auto = 'STOP';
+        why = `Below the stop line. ROAS ${fmt(m.roas)}x, profit after spend ${eur(m.profit)}.`;
       } else if (c.below >= r.maxRetests) {
-        auto = 'STOP'; cause = 'retests';
-        why = `Scores <b>${Math.round(score)}</b>, below the pass mark of ${r.passMark}, after already missing it <b>${c.below}</b> period${c.below === 1 ? '' : 's'} in a row. The rule allows ${r.maxRetests} retest${r.maxRetests === 1 ? '' : 's'}. Another "one more chance" would be escalation of commitment.`;
+        auto = 'STOP';
+        why = `Missed the pass mark again after ${plural(c.below, 'period')}. No retests left. Another chance would be escalation of commitment.`;
       } else {
-        auto = 'TEST'; cause = 'borderline';
-        why = `Scores <b>${Math.round(score)}</b>: between the stop line (${r.stopLine}) and the pass mark (${r.passMark}). It gets a retest with a capped budget and must pass next period.`;
+        auto = 'TEST';
+        why = `Between the stop line and the pass mark. One retest with a capped budget.`;
       }
-
-      let verdict = auto;
       const ov = auto === 'STOP' ? c.override : null;
-      if (ov) verdict = ov.kind === 'test' ? 'TEST' : 'KEEP';
-      const notes = [];
-      if (verdict === 'KEEP' && mode === 'estimate' && !ov) notes.push('Kept on estimated numbers. Track this channel properly next period.');
-      return { c, m, parts, score, mode, auto, verdict, why, cause, ov, notes, newBudget: 0 };
+      const verdict = ov ? (ov.kind === 'test' ? 'TEST' : 'KEEP') : auto;
+      const note = verdict === 'KEEP' && mode === 'estimate' && !ov ? 'Based on estimates. Track it properly next period.' : '';
+      return { c, m, parts, score, s, mode, auto, verdict, why, ov, note, newBudget: 0 };
     });
 
-    // ---- budget allocation (same total budget)
+    // Budget allocation: the total stays the same.
     const B = Math.max(0, Number(r.budget) || 0);
     const capEach = B * r.testPerChannel / 100;
     const capAll = B * r.testTotal / 100;
@@ -179,12 +174,8 @@
     for (const x of tests) x.newBudget = x.c.spend > 0 ? Math.min(x.c.spend, capEach) : capEach;
     const testSum = tests.reduce((s, x) => s + x.newBudget, 0);
     if (testSum > capAll && testSum > 0) for (const x of tests) x.newBudget *= capAll / testSum;
-
-    const contracts = rows.filter((x) => x.ov && x.ov.kind === 'contract');
-    for (const x of contracts) x.newBudget = Math.min(Number(x.ov.committed) || 0, B);
-
-    const used = rows.reduce((s, x) => s + x.newBudget, 0);
-    const remainder = Math.max(0, B - used);
+    for (const x of rows) if (x.ov && x.ov.kind === 'contract') x.newBudget = Math.min(Number(x.ov.committed) || 0, B);
+    const remainder = Math.max(0, B - rows.reduce((s, x) => s + x.newBudget, 0));
     const keeps = rows.filter((x) => x.verdict === 'KEEP' && !(x.ov && x.ov.kind === 'contract'));
     const weightOf = (x) => Math.max(x.c.spend, 1) * ((x.score ?? r.passMark) / r.passMark);
     const wsum = keeps.reduce((s, x) => s + weightOf(x), 0);
@@ -194,124 +185,107 @@
     return { rows, B, reserve: B - allocated };
   }
 
-  function biasFlags() {
-    const fromOverrides = decide().rows.filter((x) => x.ov && x.ov.bias).length;
-    const fromLog = state.log.filter((l) => l.kind === 'flag').length;
-    return fromOverrides + fromLog;
+  function biasCount() {
+    return decide().rows.filter((x) => x.ov && x.ov.bias).length + state.log.filter((l) => l.kind === 'flag').length;
   }
 
-  // ------------------------------------------------------------------ header & stepper
+  // ------------------------------------------------------------- header and tabs
   function renderHeader() {
     $('#company').value = state.company;
     $('#period').value = state.period;
-    const pill = $('#qualityPill');
-    if (!state.locked) { pill.className = 'pill neutral'; pill.textContent = '🔓 Rules not locked'; return; }
-    const n = biasFlags();
-    pill.className = 'pill ' + (n ? 'warn' : 'good');
-    pill.textContent = n ? `⚠ ${n} bias flag${n === 1 ? '' : 's'}` : '✓ Rules locked · no bias flags';
+    const st = $('#status');
+    if (!state.locked) { st.className = 'status'; st.textContent = 'Rules not locked'; return; }
+    const n = biasCount();
+    st.className = 'status ' + (n ? 'bad' : 'ok');
+    st.textContent = n ? plural(n, 'bias flag') : 'Rules locked, no bias flags';
   }
 
   function goto(step) {
     state.step = step;
     save();
-    renderStepper();
+    $$('.tab').forEach((b) => {
+      const s = Number(b.dataset.step);
+      b.classList.toggle('active', s === step);
+      b.classList.toggle('done', s !== step && ((s === 1 && !!state.locked) || (s === 3 && state.resultsSeen)));
+    });
     $$('.panel').forEach((p) => { p.hidden = Number(p.dataset.panel) !== step; });
     if (step === 2) renderChannels();
-    if (step === 3) renderDecide();
+    if (step === 3) renderDecision();
     if (step === 4) renderRecord();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0 });
   }
 
-  function renderStepper() {
-    $$('.step').forEach((b) => {
-      const s = Number(b.dataset.step);
-      b.classList.toggle('active', s === state.step);
-      b.classList.toggle('done', s !== state.step && ((s === 1 && !!state.locked) || (s === 2 && state.channels.some((c) => c.name)) || (s === 3 && state.resultsSeen)));
-    });
-  }
-
-  // ------------------------------------------------------------------ step 1: rules
+  // ------------------------------------------------------------- 1 rules
   function renderRules() {
     const r = state.rules;
     const locked = !!state.locked;
     $$('.rule').forEach((inp) => { inp.value = r[inp.dataset.rule]; inp.disabled = locked; });
     $('#budgetFromSpend').disabled = locked;
-
-    const box = $('#weights');
-    box.innerHTML = CRITERIA.map((c) => `
-      <div class="weight-row">
-        <div class="wname"><b>${c.name}</b><small>${c.desc}</small></div>
-        <input type="range" min="0" max="60" step="5" data-weight="${c.key}" value="${r.weights[c.key]}" ${locked ? 'disabled' : ''} aria-label="${c.name} weight">
-        <div class="wval" id="wv-${c.key}">${r.weights[c.key]}</div>
+    $('#weights').innerHTML = CRITERIA.map((c) => `
+      <div class="row">
+        <label for="w-${c.key}">${c.name}</label>
+        <div class="ctrl"><input id="w-${c.key}" type="number" min="0" max="100" step="5" data-weight="${c.key}" value="${r.weights[c.key]}" ${locked ? 'disabled' : ''}><span class="pct" id="wp-${c.key}"></span></div>
       </div>`).join('');
-    renderWeightTotal();
-    renderThresholds();
-    renderLockBox();
+    renderWeightPct();
+    renderScale();
+    renderLockBar();
   }
 
-  function renderWeightTotal() {
+  function renderWeightPct() {
     const w = state.rules.weights;
-    const total = Object.values(w).reduce((a, b) => a + Number(b), 0);
-    $('#weightTotal').textContent = total;
+    const total = Object.values(w).reduce((a, b) => a + (Number(b) || 0), 0);
     for (const c of CRITERIA) {
-      const el = $(`#wv-${c.key}`);
-      if (el) el.textContent = total ? Math.round(w[c.key] / total * 100) + '%' : '0%';
+      const el = $(`#wp-${c.key}`);
+      if (el) el.textContent = total ? Math.round((Number(w[c.key]) || 0) / total * 100) + '%' : '0%';
     }
   }
 
-  function renderThresholds() {
-    const r = state.rules;
-    const sl = clamp(Number(r.stopLine)), pm = clamp(Number(r.passMark));
-    const v = $('#thresholdViz');
-    if (sl > pm) { v.innerHTML = '<div class="tz-stop" style="width:100%">The stop line must be lower than the pass mark</div>'; return; }
-    v.innerHTML = `
-      <div class="tz-stop" style="width:${sl}%">${sl >= 12 ? 'STOP &lt; ' + sl : ''}</div>
-      <div class="tz-test" style="width:${pm - sl}%">${pm - sl >= 10 ? 'TEST' : ''}</div>
-      <div class="tz-keep" style="width:${100 - pm}%">${100 - pm >= 12 ? 'KEEP ≥ ' + pm : ''}</div>`;
+  function renderScale() {
+    const sl = clamp(Number(state.rules.stopLine)), pm = clamp(Number(state.rules.passMark));
+    const el = $('#scale');
+    if (sl >= pm) { el.innerHTML = '<div class="err">The stop line must be below the pass mark.</div>'; return; }
+    el.innerHTML = `<div class="z-stop" style="width:${sl}%">${sl >= 14 ? 'Stop' : ''}</div><div class="z-test" style="width:${pm - sl}%">${pm - sl >= 12 ? 'Test' : ''}</div><div class="z-keep" style="width:${100 - pm}%">${100 - pm >= 12 ? 'Keep' : ''}</div>`;
   }
 
-  function rulesProblems() {
-    const r = state.rules;
-    const p = [];
-    if (!(r.budget > 0)) p.push('Set a budget above €0.');
-    if (!(r.targetRoas > 0) || !(r.targetCpa > 0)) p.push('Set the target ROAS and the target cost per customer.');
-    if (!Object.values(r.weights).some((w) => w > 0)) p.push('Give at least one criterion a weight.');
-    if (Number(r.stopLine) >= Number(r.passMark)) p.push('The stop line must be lower than the pass mark.');
+  function problems() {
+    const r = state.rules, p = [];
+    if (!(r.budget > 0)) p.push('Enter a budget.');
+    if (!(r.targetRoas > 0) || !(r.targetCpa > 0)) p.push('Enter both targets.');
+    if (!Object.values(r.weights).some((w) => Number(w) > 0)) p.push('Give at least one criterion a weight.');
+    if (Number(r.stopLine) >= Number(r.passMark)) p.push('Set the stop line below the pass mark.');
     return p;
   }
 
-  function renderLockBox() {
-    const box = $('#lockBox');
+  function renderLockBar() {
+    const bar = $('#lockBar');
     if (state.locked) {
-      box.className = 'lock-box locked';
-      box.innerHTML = `<div><h3>🔒 Rules locked ${timeStr(state.locked.at)}</h3><p>The pass mark was set before the results were shown. Step 3 now shows the verdicts.</p></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost small" id="unlockBtn">Unlock rules…</button><button class="btn" data-goto="2">Next: evidence →</button></div>`;
+      bar.innerHTML = `<div><strong>Rules locked at ${timeStr(state.locked.at)}</strong><p>The decision is ready.</p></div>
+        <div class="actions"><button class="txt" id="unlockBtn">Unlock rules</button><button class="btn" data-goto="2">Next: evidence</button></div>`;
       return;
     }
-    const problems = rulesProblems();
-    box.className = 'lock-box open';
-    box.innerHTML = `<div><h3>Lock the rules before you see any results</h3><p>${problems.length ? '⚠ ' + problems.join(' ') : 'After locking, the targets, weights and pass mark can\'t be changed silently.'}</p></div>
-      <button class="btn big" id="lockBtn" ${problems.length ? 'disabled' : ''}>🔒 Lock rules</button>`;
+    const p = problems();
+    bar.innerHTML = `<div><strong>Lock the rules</strong><p>${p.length ? p.join(' ') : 'Once locked, changes are recorded.'}</p></div>
+      <div class="actions"><button class="btn" id="lockBtn" ${p.length ? 'disabled' : ''}>Lock rules</button></div>`;
   }
 
   function diffRules(a, b) {
     if (!a) return [];
+    const names = { budget: 'budget', targetRoas: 'ROAS target', targetCpa: 'cost per customer target', margin: 'margin', passMark: 'pass mark', stopLine: 'stop line', maxRetests: 'retests allowed', testPerChannel: 'budget per test', testTotal: 'budget for all tests' };
     const out = [];
-    const names = { budget: 'budget', targetRoas: 'target ROAS', targetCpa: 'target cost per customer', margin: 'margin', passMark: 'pass mark', stopLine: 'stop line', maxRetests: 'max retests', testPerChannel: 'test budget per channel', testTotal: 'total test budget' };
-    for (const k of Object.keys(names)) if (Number(a[k]) !== Number(b[k])) out.push(`${names[k]} ${a[k]} → ${b[k]}`);
-    for (const c of CRITERIA) if (Number(a.weights[c.key]) !== Number(b.weights[c.key])) out.push(`weight of ${c.name.toLowerCase()} ${a.weights[c.key]} → ${b.weights[c.key]}`);
+    for (const k of Object.keys(names)) if (Number(a[k]) !== Number(b[k])) out.push(`${names[k]} ${a[k]} to ${b[k]}`);
+    for (const c of CRITERIA) if (Number(a.weights[c.key]) !== Number(b.weights[c.key])) out.push(`weight of ${c.name} ${a.weights[c.key]} to ${b.weights[c.key]}`);
     return out;
   }
 
   function lockRules() {
-    if (rulesProblems().length) return;
+    if (problems().length) return;
     const changes = diffRules(state.lastLockedRules, state.rules);
     if (changes.length && state.resultsSeen) {
-      addLog('flag', `Rules changed AFTER results were visible: ${changes.join('; ')}. Moving the pass mark after seeing results defeats the point of setting it in advance.`);
-      toast('Rules locked. The change after seeing results is flagged in the record.');
+      addLog('flag', `Rules changed after the results were seen: ${changes.join(', ')}.`);
+      toast('Rules locked. The change is flagged in the record.');
     } else {
-      addLog('lock', `Rules locked: pass mark ${state.rules.passMark}, stop line ${state.rules.stopLine}, max retests ${state.rules.maxRetests}.`);
-      toast('Rules locked. Results are now visible in step 3.');
+      addLog('lock', `Rules locked. Pass mark ${state.rules.passMark}, stop line ${state.rules.stopLine}.`);
+      toast('Rules locked.');
     }
     state.locked = { at: nowIso() };
     state.lastLockedRules = structuredClone(state.rules);
@@ -320,10 +294,9 @@
   }
 
   async function unlockRules() {
-    const ok = await confirmBox('Unlock the rules?',
-      state.resultsSeen
-        ? 'You have already seen the results. If you now change the pass mark, criteria or targets, the decision record will show exactly what you changed, flagged as "rules moved after results".'
-        : 'You can change the rules, then lock them again.');
+    const ok = await confirmBox('Unlock the rules?', state.resultsSeen
+      ? 'You have seen the results. Any change you make now will be flagged in the record.'
+      : 'You can edit the rules and lock them again.');
     if (!ok) return;
     state.locked = null;
     addLog('info', 'Rules unlocked.');
@@ -331,23 +304,22 @@
     renderAll();
   }
 
-  // ------------------------------------------------------------------ step 2: channels
+  // ------------------------------------------------------------- 2 evidence
   function renderChannels() {
-    const tb = $('#channelRows');
-    tb.innerHTML = state.channels.map((c) => `
+    $('#channelRows').innerHTML = state.channels.map((c) => `
       <tr data-id="${c.id}">
-        <td class="c-name"><input type="text" data-f="name" value="${esc(c.name)}" placeholder="e.g. Google Search ads"></td>
-        <td class="c-num"><input type="number" min="0" step="100" data-f="spend" value="${c.spend}"></td>
-        <td class="c-num"><input type="number" min="0" step="100" data-f="revenue" value="${c.revenue}"></td>
-        <td class="c-small"><input type="number" min="0" step="1" data-f="customers" value="${c.customers}"></td>
-        <td class="c-small"><input type="number" min="0" step="1" data-f="prev" value="${c.prev}"></td>
-        <td class="c-small"><select data-f="fit">${[1, 2, 3, 4, 5].map((v) => `<option value="${v}" ${c.fit == v ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
-        <td class="c-sel"><select data-f="evidence">${Object.entries(EVIDENCE).map(([k, l]) => `<option value="${k}" ${c.evidence === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
-        <td class="c-small"><input type="number" min="0" max="12" step="1" data-f="below" value="${c.below}"></td>
-        <td class="num calc" data-calc="roas"></td>
-        <td class="num calc" data-calc="cpa"></td>
-        <td class="num calc" data-calc="profit"></td>
-        <td><button class="del" data-del="${c.id}" title="Remove channel" aria-label="Remove channel">×</button></td>
+        <td class="c-name"><input type="text" data-f="name" value="${esc(c.name)}" placeholder="Channel name" aria-label="Channel name"></td>
+        <td class="c-num"><input type="number" min="0" step="100" data-f="spend" value="${c.spend}" aria-label="Spend"></td>
+        <td class="c-num"><input type="number" min="0" step="100" data-f="revenue" value="${c.revenue}" aria-label="Revenue"></td>
+        <td class="c-small"><input type="number" min="0" step="1" data-f="customers" value="${c.customers}" aria-label="New customers"></td>
+        <td class="c-small"><input type="number" min="0" step="1" data-f="prev" value="${c.prev}" aria-label="Customers in the period before"></td>
+        <td class="c-small"><select data-f="fit" aria-label="Strategic fit">${[1, 2, 3, 4, 5].map((v) => `<option ${c.fit == v ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+        <td class="c-sel"><select data-f="evidence" aria-label="Evidence">${Object.entries(EVIDENCE).map(([k, l]) => `<option value="${k}" ${c.evidence === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+        <td class="c-small"><input type="number" min="0" max="12" step="1" data-f="below" value="${c.below}" aria-label="Periods that missed the pass mark"></td>
+        <td class="r out" data-calc="roas"></td>
+        <td class="r out" data-calc="cpa"></td>
+        <td class="r out" data-calc="profit"></td>
+        <td><button class="remove" data-del="${c.id}">Remove</button></td>
       </tr>`).join('');
     updateCalcs();
   }
@@ -356,149 +328,121 @@
     const r = state.rules;
     let s = 0, rev = 0, cus = 0;
     for (const c of state.channels) {
-      const tr = $(`tr[data-id="${c.id}"]`);
-      const m = metrics(c, r);
       s += c.spend; rev += c.revenue; cus += c.customers;
+      const tr = $(`tr[data-id="${c.id}"]`);
       if (!tr) continue;
-      $('[data-calc=roas]', tr).textContent = m.roas === null ? '—' : fmt(m.roas) + '×';
+      const m = metrics(c, r);
+      $('[data-calc=roas]', tr).textContent = m.roas === null ? NA : fmt(m.roas) + 'x';
       $('[data-calc=cpa]', tr).textContent = eur(m.cpa);
       const p = $('[data-calc=profit]', tr);
-      p.textContent = c.spend || c.revenue ? eur(m.profit) : '—';
+      p.textContent = c.spend || c.revenue ? eur(m.profit) : NA;
       p.classList.toggle('neg', m.profit < 0);
     }
     $('#totSpend').textContent = eur(s);
     $('#totRevenue').textContent = eur(rev);
     $('#totCustomers').textContent = cus.toLocaleString('en-US');
-    $('#totRoas').textContent = s ? fmt(rev / s) + '×' : '—';
-    $('#totCpa').textContent = cus ? eur(s / cus) : '—';
+    $('#totRoas').textContent = s ? fmt(rev / s) + 'x' : NA;
+    $('#totCpa').textContent = cus ? eur(s / cus) : NA;
     const tp = rev * r.margin / 100 - s;
     $('#totProfit').textContent = eur(tp);
     $('#totProfit').classList.toggle('neg', tp < 0);
   }
 
-  // ------------------------------------------------------------------ step 3: decide
-  function renderDecide() {
+  // ------------------------------------------------------------- 3 decision
+  function renderDecision() {
     const locked = !!state.locked;
     $('#decideLocked').hidden = locked;
     $('#decideContent').hidden = !locked;
     if (!locked) return;
-    if (!state.resultsSeen) { state.resultsSeen = true; save(); renderStepper(); }
+    if (!state.resultsSeen) { state.resultsSeen = true; save(); }
     const r = state.rules;
     const { rows, B, reserve } = decide();
-    $('#pmLabel').textContent = r.passMark;
-    $('#slLabel').textContent = r.stopLine;
+    const by = (v) => rows.filter((x) => x.verdict === v);
+    const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0);
+    const moved = sum(rows, (x) => Math.max(0, x.c.spend - x.newBudget));
+    const keepB = sum(by('KEEP'), (x) => x.newBudget), testB = sum(by('TEST'), (x) => x.newBudget);
 
-    const group = (v) => rows.filter((x) => x.verdict === v);
-    const sumNew = (xs) => xs.reduce((s, x) => s + x.newBudget, 0);
-    const stopped = group('STOP');
-    const moved = rows.reduce((s, x) => s + Math.max(0, x.c.spend - x.newBudget), 0);
-    $('#summary').innerHTML = `
-      <div class="sum-card keep"><div class="label">Keep</div><div class="big">${group('KEEP').length}</div><div class="sub">channels · ${eur(sumNew(group('KEEP')))} next period</div></div>
-      <div class="sum-card test"><div class="label">Test</div><div class="big">${group('TEST').length}</div><div class="sub">channels · ${eur(sumNew(group('TEST')))} capped</div></div>
-      <div class="sum-card stop"><div class="label">Stop</div><div class="big">${stopped.length}</div><div class="sub">channels · frees ${eur(stopped.reduce((s, x) => s + x.c.spend, 0))}</div></div>
-      <div class="sum-card freed"><div class="label">Money moved</div><div class="big">${eur(moved)}</div><div class="sub">of ${eur(B)} · same total budget${reserve > 0 ? ` · ${eur(reserve)} unallocated` : ''}</div></div>`;
+    $('#decideSummary').textContent = `Keep ${by('KEEP').length}, test ${by('TEST').length}, stop ${by('STOP').length}. ${eur(moved)} of the ${eur(B)} budget moves to a different channel.`;
+    $('#split').innerHTML = B ? `<div class="s-keep" style="width:${keepB / B * 100}%"></div><div class="s-test" style="width:${testB / B * 100}%"></div>${reserve > 0 ? `<div class="s-free" style="width:${reserve / B * 100}%"></div>` : ''}` : '';
+    $('#split').insertAdjacentHTML('afterend', '');
+    let labels = $('#splitLabels');
+    if (!labels) { $('#split').insertAdjacentHTML('afterend', '<div class="split-labels" id="splitLabels"></div>'); labels = $('#splitLabels'); }
+    labels.innerHTML = `<span><i style="background:var(--keep)"></i>Keep ${eur(keepB)}</span><span><i style="background:var(--test)"></i>Test ${eur(testB)}</span>${reserve > 0 ? `<span><i style="background:var(--rule)"></i>Unallocated ${eur(reserve)}</span>` : ''}`;
 
+    const color = { KEEP: 'var(--keep)', TEST: 'var(--test)', STOP: 'var(--stop)' };
     $('#verdicts').innerHTML = rows.map((x) => {
       const c = x.c;
-      const modeLabel = { risk: 'Risk · measured', estimate: 'Risk · estimated', uncertainty: 'Uncertainty' }[x.mode];
-      const color = { KEEP: 'var(--keep-bar)', TEST: 'var(--test-bar)', STOP: 'var(--stop-bar)' }[x.auto];
-      const scoreHtml = x.score === null || x.mode === 'uncertainty'
-        ? '<div class="muted small-text">No score: there is no data to score</div>'
-        : `<div class="scorebar"><div class="fill" style="width:${x.score}%;background:${color}"></div>
-             <div class="mark stopline" style="left:${r.stopLine}%" title="Stop line ${r.stopLine}"></div>
-             <div class="mark" style="left:${r.passMark}%" title="Pass mark ${r.passMark}"></div></div>
-           <div class="scoreval"><span>Score <b>${Math.round(x.score)}</b>/100</span>
-             <details><summary>breakdown</summary><ul class="breakdown">${CRITERIA.map((k) => `<li>${k.name}: ${x.parts[k.key] === null ? 'n/a' : Math.round(x.parts[k.key])}</li>`).join('')}</ul></details></div>`;
-      let flags = '';
+      const score = x.mode === 'uncertainty' || x.s === null
+        ? '<span class="noscore">Not scored</span>'
+        : `<div class="scoreline"><b>${x.s}</b><details><summary>Breakdown</summary><ul>${CRITERIA.map((k) => `<li>${k.name}: ${x.parts[k.key] === null ? NA : Math.round(x.parts[k.key])}</li>`).join('')}</ul></details></div>
+           <div class="bar"><div class="fill" style="width:${x.score}%;background:${color[x.auto]}"></div><div class="tick stop" style="left:${r.stopLine}%"></div><div class="tick" style="left:${r.passMark}%"></div></div>`;
+      let extra = '';
       if (x.ov) {
-        flags += x.ov.bias
-          ? `<span class="flag">⚠ Overruled the STOP: “${esc(x.ov.label)}”. <b>${x.ov.bias}</b>.</span>`
-          : `<span class="flag info">Overruled the STOP: “${esc(x.ov.label)}”${x.ov.evidence ? `. Evidence: ${esc(x.ov.evidence)}` : ''}${x.ov.kind === 'contract' ? `. Committed: ${eur(x.ov.committed)}. Plan the exit.` : ''}</span>`;
-      }
-      for (const n of x.notes) flags += `<span class="note">ℹ ${n}</span>`;
-      const delta = x.newBudget - c.spend;
-      const action = x.ov
-        ? `<button class="btn ghost small" data-undo-override="${c.id}">Undo override</button>`
-        : x.auto === 'STOP' ? `<button class="btn ghost small" data-override="${c.id}">Keep anyway…</button>` : '';
-      return `
-        <div class="vrow">
-          <div class="vname"><b>${esc(c.name) || '<span class="muted">Unnamed channel</span>'}</b><span class="mode ${x.mode}">${modeLabel}</span></div>
-          <div>${scoreHtml}</div>
-          <div><span class="chip ${x.verdict}${x.ov ? ' over' : ''}">${x.verdict}</span></div>
-          <div class="why">${x.why}${flags}</div>
-          <div class="vbudget"><div class="from">${eur(c.spend)} →</div><div class="to">${eur(x.newBudget)}</div>
-            <div class="delta ${delta > 0 ? 'up' : delta < 0 ? 'down' : ''}">${delta === 0 ? 'no change' : (delta > 0 ? '+' : '−') + eur(Math.abs(delta)).replace('€', '€')}</div>${action}</div>
-        </div>`;
+        extra = x.ov.bias
+          ? `<span class="flag">Stop overruled: "${esc(x.ov.label)}" ${x.ov.bias}.</span>`
+          : `<span class="info">Stop overruled: "${esc(x.ov.label)}"${x.ov.evidence ? ` Evidence: ${esc(x.ov.evidence)}` : ''}${x.ov.kind === 'contract' ? ` Committed ${eur(x.ov.committed)}.` : ''}</span>`;
+      } else if (x.note) extra = `<span class="info">${x.note}</span>`;
+      const d = x.newBudget - c.spend;
+      const action = x.ov ? `<button class="txt" data-undo="${c.id}">Undo</button>`
+        : x.auto === 'STOP' ? `<button class="txt" data-override="${c.id}">Overrule</button>` : '';
+      return `<tr>
+        <td class="ch"><b>${esc(c.name) || 'Unnamed channel'}</b><small>${MODE[x.mode]}</small></td>
+        <td>${score}</td>
+        <td><span class="verdict ${x.verdict}">${x.verdict}${x.ov ? '<span class="over">overruled</span>' : ''}</span></td>
+        <td class="reason">${x.why}${extra}</td>
+        <td class="r">${eur(c.spend)}</td>
+        <td class="r next"><b>${eur(x.newBudget)}</b><span class="delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d === 0 ? 'no change' : (d > 0 ? '+' : '-') + eur(Math.abs(d))}</span></td>
+        <td class="act">${action}</td>
+      </tr>`;
     }).join('');
-
-    const max = Math.max(1, ...rows.map((x) => Math.max(x.c.spend, x.newBudget)));
-    const barColor = { KEEP: 'var(--keep-bar)', TEST: 'var(--test-bar)', STOP: 'var(--stop-bar)' };
-    $('#realloc').innerHTML = `
-      <div class="realloc-legend"><span><i style="background:#cfd4dc"></i>Last period</span><span><i style="background:var(--keep-bar)"></i>Next period (colour = verdict)</span></div>
-      ${rows.map((x) => `
-        <div class="realloc-row">
-          <div class="small-text"><b>${esc(x.c.name) || 'Unnamed'}</b></div>
-          <div class="realloc-bars">
-            <div class="rbar old" style="width:${x.c.spend / max * 100}%"></div>
-            <div class="rbar" style="width:${x.newBudget / max * 100}%;background:${barColor[x.verdict]}"></div>
-          </div>
-          <div class="realloc-num">${eur(x.c.spend)} → <b>${eur(x.newBudget)}</b></div>
-        </div>`).join('')}
-      <div class="realloc-total"><span>Total</span><span>${eur(rows.reduce((s, x) => s + x.c.spend, 0))} → ${eur(B - reserve)}${reserve > 0 ? ` (+ ${eur(reserve)} unallocated)` : ''}</span></div>`;
+    $('#vtLast').textContent = eur(sum(rows, (x) => x.c.spend));
+    $('#vtNext').textContent = eur(B - reserve);
   }
 
-  // ------------------------------------------------------------------ override dialog
+  // ------------------------------------------------------------- overrule dialog
   let ovChannel = null, ovReason = null;
 
   function openOverride(id) {
     const c = state.channels.find((x) => x.id === id);
     if (!c) return;
     ovChannel = c; ovReason = null;
-    $('#ovTitle').textContent = `Keep “${c.name || 'this channel'}” anyway?`;
-    $('#ovIntro').textContent = 'The pre-set rules say STOP. You can overrule them, but you must give the real reason. It goes into the decision record.';
-    $('#ovReasons').innerHTML = OVERRIDE_REASONS.map((o) => `
-      <label class="reason"><input type="radio" name="ovr" value="${o.key}"> <span>${o.label}</span></label>`).join('') +
-      `<label class="reason" id="committedWrap" hidden style="display:none">How much is already committed for next period (€)?<input type="number" id="ovCommitted" min="0" step="100" value="${c.spend}"></label>`;
+    $('#ovTitle').textContent = `Keep ${c.name || 'this channel'} anyway?`;
+    $('#ovReasons').innerHTML = REASONS.map((o) => `<label class="reason-opt"><input type="radio" name="ovr" value="${o.key}"><span>${o.label}</span></label>`).join('');
     $('#ovFeedback').hidden = true;
     $('#ovEvidenceWrap').hidden = true;
+    $('#ovCommittedWrap').hidden = true;
+    $('#ovCommitted').value = c.spend;
     $('#ovEvidence').value = '';
-    $('#ovConfirm').disabled = true;
-    $('#ovConfirm').textContent = 'Overrule';
+    const btn = $('#ovConfirm');
+    btn.disabled = true; btn.textContent = 'Overrule'; btn.className = 'btn';
     $('#overrideModal').hidden = false;
   }
 
-  function onReasonPick(key) {
-    ovReason = OVERRIDE_REASONS.find((o) => o.key === key);
-    $$('.reason').forEach((l) => l.classList.toggle('sel', $('input', l)?.value === key));
+  function pickReason(key) {
+    ovReason = REASONS.find((o) => o.key === key);
     const fb = $('#ovFeedback');
     fb.hidden = false;
-    fb.className = 'feedback ' + (ovReason.bias ? 'bias' : ovReason.kind === 'test' ? 'ok' : 'info');
-    fb.innerHTML = `<b>${ovReason.bias ? '⚠ ' + ovReason.bias : '✓ Not a bias'}</b>${ovReason.feedback}`;
+    fb.className = 'feedback' + (ovReason.bias ? ' bias' : '');
+    fb.innerHTML = `<strong>${ovReason.bias || 'Not a bias'}</strong>${ovReason.text}`;
     $('#ovEvidenceWrap').hidden = ovReason.kind !== 'test';
-    const cw = $('#committedWrap');
-    cw.hidden = ovReason.kind !== 'contract';
-    cw.style.display = ovReason.kind === 'contract' ? 'flex' : 'none';
-    cw.style.flexDirection = 'column';
+    $('#ovCommittedWrap').hidden = ovReason.kind !== 'contract';
     const btn = $('#ovConfirm');
-    btn.textContent = ovReason.bias ? 'Keep anyway, and record the bias' : ovReason.kind === 'test' ? 'Make it a last-chance TEST' : 'Keep only the committed amount';
-    btn.className = 'btn ' + (ovReason.bias ? 'danger' : '');
+    btn.textContent = ovReason.bias ? 'Keep it and record the bias' : ovReason.kind === 'test' ? 'Make it a final test' : 'Keep the committed amount';
+    btn.className = 'btn' + (ovReason.bias ? ' danger' : '');
     validateOverride();
   }
 
   function validateOverride() {
-    const btn = $('#ovConfirm');
-    if (!ovReason) { btn.disabled = true; return; }
-    if (ovReason.kind === 'test') btn.disabled = $('#ovEvidence').value.trim().length < 10;
-    else btn.disabled = false;
+    $('#ovConfirm').disabled = !ovReason || (ovReason.kind === 'test' && $('#ovEvidence').value.trim().length < 10);
   }
 
   function confirmOverride() {
     if (!ovChannel || !ovReason) return;
     const ov = { key: ovReason.key, label: ovReason.label, kind: ovReason.kind, bias: ovReason.bias, at: nowIso() };
-    if (ovReason.kind === 'test') ov.evidence = $('#ovEvidence').value.trim();
-    if (ovReason.kind === 'contract') ov.committed = Math.max(0, Number($('#ovCommitted').value) || 0);
+    if (ov.kind === 'test') ov.evidence = $('#ovEvidence').value.trim();
+    if (ov.kind === 'contract') ov.committed = Math.max(0, Number($('#ovCommitted').value) || 0);
     ovChannel.override = ov;
-    addLog(ov.bias ? 'override-bias' : 'override', `STOP overruled for “${ovChannel.name}”: ${ov.label}${ov.bias ? ` [${ov.bias}]` : ''}${ov.evidence ? ` (evidence: ${ov.evidence})` : ''}.`);
+    addLog(ov.bias ? 'override-bias' : 'override', `Stop overruled for ${ovChannel.name}: "${ov.label}"${ov.bias ? ` (${ov.bias})` : ''}`);
     closeOverride();
     save();
     renderAll();
@@ -506,97 +450,90 @@
 
   function closeOverride() { $('#overrideModal').hidden = true; ovChannel = null; ovReason = null; }
 
-  // ------------------------------------------------------------------ step 4: record
+  // ------------------------------------------------------------- 4 record
   function renderRecord() {
-    const rec = $('#record');
     if (state.locked && !state.resultsSeen) { state.resultsSeen = true; save(); }
     const r = state.rules;
     const { rows, B, reserve } = decide();
-    const wTotal = Object.values(r.weights).reduce((a, b) => a + Number(b), 0) || 1;
-    const flags = biasFlags();
-    const flaggedLog = state.log.filter((l) => l.kind === 'flag');
+    const wt = Object.values(r.weights).reduce((a, b) => a + Number(b), 0) || 1;
+    const n = biasCount();
+    const flagged = state.log.filter((l) => l.kind === 'flag');
     const overrides = rows.filter((x) => x.ov);
-    rec.innerHTML = `
+    const tests = rows.filter((x) => x.verdict === 'TEST');
+    $('#record').innerHTML = `
       <h1>Channel budget decision: ${esc(state.company || 'Unnamed company')}</h1>
-      <p class="sub">Period: <b>${esc(state.period || '—')}</b> · Prepared ${timeStr(nowIso())} · Total budget ${eur(B)} (not increased)</p>
-      <p class="sub">${state.locked ? `Rules locked <b>${timeStr(state.locked.at)}</b>, before the results were shown.` : '<span class="flagged">Rules are NOT locked, so this is a draft and not a decision.</span>'}
-        Decision quality: ${flags ? `<span class="flagged">${flags} bias flag${flags === 1 ? '' : 's'}</span>` : '<span class="ok">no bias flags</span>'}</p>
+      <p class="lede">${esc(state.period || 'Period not set')}. Budget ${eur(B)}, unchanged. ${state.locked ? `Rules locked at ${timeStr(state.locked.at)}, before the results were shown.` : '<span class="flagged">Draft: the rules are not locked.</span>'} ${n ? `<span class="flagged">${plural(n, 'bias flag')}.</span>` : 'No bias flags.'}</p>
 
-      <h2>1. Decision rules (set in advance)</h2>
+      <h2>Rules</h2>
       <table><tbody>
-        <tr><th>Targets</th><td>ROAS ${r.targetRoas}× · cost per new customer ${eur(r.targetCpa)} · gross margin ${r.margin}%</td></tr>
-        <tr><th>Criteria &amp; weights</th><td>${CRITERIA.map((c) => `${c.name} ${Math.round(r.weights[c.key] / wTotal * 100)}%`).join(' · ')}</td></tr>
-        <tr><th>Pass mark</th><td>KEEP if score ≥ <b>${r.passMark}</b> · STOP if score &lt; <b>${r.stopLine}</b> · TEST in between</td></tr>
-        <tr><th>Escalation rule</th><td>Max ${r.maxRetests} retest${r.maxRetests === 1 ? '' : 's'}, then STOP</td></tr>
-        <tr><th>Test budgets</th><td>Max ${r.testPerChannel}% of budget per test (${eur(B * r.testPerChannel / 100)}), max ${r.testTotal}% for all tests (${eur(B * r.testTotal / 100)})</td></tr>
-        <tr><th>Uncertainty rule</th><td>Channels with no reliable data are not scored. They get a small, capped TEST.</td></tr>
+        <tr><th>Targets</th><td>ROAS ${r.targetRoas}x, cost per new customer ${eur(r.targetCpa)}, gross margin ${r.margin}%</td></tr>
+        <tr><th>Criteria</th><td>${CRITERIA.map((c) => `${c.name} ${Math.round(r.weights[c.key] / wt * 100)}%`).join(', ')}</td></tr>
+        <tr><th>Pass mark</th><td>Keep at ${r.passMark} or above, stop below ${r.stopLine}, test in between</td></tr>
+        <tr><th>Retests</th><td>${r.maxRetests} allowed, then stop</td></tr>
+        <tr><th>Tests</th><td>Up to ${r.testPerChannel}% of the budget each, ${r.testTotal}% in total. Channels without data are tested, not scored.</td></tr>
       </tbody></table>
 
-      <h2>2. Decisions</h2>
+      <h2>Decisions</h2>
       <table>
-        <thead><tr><th>Channel</th><th>Evidence</th><th class="num">ROAS</th><th class="num">Score</th><th>Verdict</th><th class="num">Last period</th><th class="num">Next period</th></tr></thead>
+        <thead><tr><th>Channel</th><th>Evidence</th><th class="r">ROAS</th><th class="r">Score</th><th>Verdict</th><th class="r">Last period</th><th class="r">Next period</th></tr></thead>
         <tbody>${rows.map((x) => `<tr>
-          <td>${esc(x.c.name)}</td>
-          <td>${EVIDENCE[x.c.evidence]}${x.mode === 'uncertainty' ? ' → uncertainty' : ' → risk'}</td>
-          <td class="num">${x.m.roas === null ? '—' : fmt(x.m.roas) + '×'}</td>
-          <td class="num">${x.score === null || x.mode === 'uncertainty' ? '—' : Math.round(x.score)}</td>
-          <td><b>${x.verdict}</b>${x.ov ? ' <span class="flagged">(overruled)</span>' : ''}</td>
-          <td class="num">${eur(x.c.spend)}</td>
-          <td class="num"><b>${eur(x.newBudget)}</b></td></tr>`).join('')}
-          <tr><td colspan="5"><b>Total</b></td><td class="num"><b>${eur(rows.reduce((s, x) => s + x.c.spend, 0))}</b></td><td class="num"><b>${eur(B - reserve)}</b></td></tr>
+          <td>${esc(x.c.name)}</td><td>${MODE[x.mode]}</td>
+          <td class="r">${x.m.roas === null ? NA : fmt(x.m.roas) + 'x'}</td>
+          <td class="r">${x.mode === 'uncertainty' || x.s === null ? NA : x.s}</td>
+          <td>${x.verdict}${x.ov ? ' <span class="flagged">(overruled)</span>' : ''}</td>
+          <td class="r">${eur(x.c.spend)}</td><td class="r">${eur(x.newBudget)}</td></tr>`).join('')}
+          <tr><th>Total</th><td></td><td></td><td></td><td></td><td class="r"><b>${eur(rows.reduce((s, x) => s + x.c.spend, 0))}</b></td><td class="r"><b>${eur(B - reserve)}</b></td></tr>
         </tbody>
       </table>
 
-      <h2>3. Why: one line per channel</h2>
-      <ul>${rows.map((x) => `<li><b>${esc(x.c.name)}: ${x.verdict}.</b> ${x.why.replace(/<[^>]+>/g, '')}</li>`).join('')}</ul>
+      <h2>Reasons</h2>
+      <ul>${rows.map((x) => `<li><b>${esc(x.c.name)}, ${x.verdict.toLowerCase()}.</b> ${x.why}</li>`).join('')}</ul>
 
-      <h2>4. Overrides &amp; bias check</h2>
-      ${overrides.length || flaggedLog.length ? `<ul>
-        ${overrides.map((x) => `<li class="${x.ov.bias ? 'flagged' : ''}">${esc(x.c.name)}: STOP overruled, “${esc(x.ov.label)}”${x.ov.bias ? ` → ${x.ov.bias}` : ' (no bias)'}${x.ov.evidence ? `. Evidence: ${esc(x.ov.evidence)}` : ''}</li>`).join('')}
-        ${flaggedLog.map((l) => `<li class="flagged">${timeStr(l.t)}: ${esc(l.text)}</li>`).join('')}
-      </ul>` : '<p class="ok">No STOP was overruled and the rules were not changed after the results were seen.</p>'}
+      <h2>Overrides and bias check</h2>
+      ${overrides.length || flagged.length ? `<ul>
+        ${overrides.map((x) => `<li class="${x.ov.bias ? 'flagged' : ''}">${esc(x.c.name)}: stop overruled. Reason: "${esc(x.ov.label)}" ${x.ov.bias ? x.ov.bias + '.' : 'Not a bias.'}${x.ov.evidence ? ` Evidence: ${esc(x.ov.evidence)}` : ''}</li>`).join('')}
+        ${flagged.map((l) => `<li class="flagged">${timeStr(l.t)}: ${esc(l.text)}</li>`).join('')}
+      </ul>` : '<p class="muted">No stop was overruled, and the rules were not changed after the results were seen.</p>'}
 
-      <h2>5. Test plan</h2>
-      ${rows.filter((x) => x.verdict === 'TEST').length ? `<ul>${rows.filter((x) => x.verdict === 'TEST').map((x) => `<li><b>${esc(x.c.name)}</b>: ${eur(x.newBudget)}. Must reach score ≥ ${r.passMark} (ROAS ≥ ${fmt(r.targetRoas * r.passMark / 80)}× if judged on ROAS alone) by the end of ${esc(state.period || 'next period')}, or it is stopped. Track sales from this channel separately from day 1.</li>`).join('')}</ul>` : '<p>No channels are being tested.</p>'}
+      <h2>Test plan</h2>
+      ${tests.length ? `<ul>${tests.map((x) => `<li><b>${esc(x.c.name)}</b>, ${eur(x.newBudget)}. Must score ${r.passMark} or more by the end of ${esc(state.period || 'next period')}, or it stops. Track its sales separately from day one.</li>`).join('')}</ul>` : '<p class="muted">No channels are being tested.</p>'}
 
-      <h2>6. Activity log</h2>
-      <ul>${state.log.slice(-15).map((l) => `<li class="${l.kind === 'flag' || l.kind === 'override-bias' ? 'flagged' : ''}">${timeStr(l.t)}: ${esc(l.text)}</li>`).join('')}</ul>
+      <h2>Log</h2>
+      <ul>${state.log.slice(-12).map((l) => `<li class="${l.kind === 'flag' || l.kind === 'override-bias' ? 'flagged' : ''}">${timeStr(l.t)}. ${esc(l.text)}</li>`).join('')}</ul>
 
       <div class="sign"><div>Marketing manager</div><div>Approved by</div></div>`;
   }
 
   function downloadCsv() {
     const { rows } = decide();
-    const head = ['Channel', 'Evidence', 'Decision mode', 'Spend', 'Revenue', 'New customers', 'ROAS', 'Cost per customer', 'Score', 'Verdict', 'Overruled', 'Next period budget'];
+    const head = ['Channel', 'Evidence', 'Spend', 'Revenue', 'New customers', 'ROAS', 'Cost per customer', 'Score', 'Verdict', 'Overruled', 'Next period'];
     const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = [head.map(q).join(',')].concat(rows.map((x) => [
-      x.c.name, EVIDENCE[x.c.evidence], x.mode, x.c.spend, x.c.revenue, x.c.customers,
+      x.c.name, MODE[x.mode], x.c.spend, x.c.revenue, x.c.customers,
       x.m.roas === null ? '' : x.m.roas.toFixed(2), x.m.cpa === null ? '' : x.m.cpa.toFixed(2),
-      x.score === null || x.mode === 'uncertainty' ? '' : Math.round(x.score), x.verdict,
-      x.ov ? `${x.ov.label}${x.ov.bias ? ' [' + x.ov.bias + ']' : ''}` : '', x.newBudget,
+      x.mode === 'uncertainty' || x.s === null ? '' : x.s, x.verdict,
+      x.ov ? `${x.ov.label}${x.ov.bias ? ' (' + x.ov.bias + ')' : ''}` : '', x.newBudget,
     ].map(q).join(',')));
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `stop-keep-test-${(state.company || 'decision').replace(/[^\w-]+/g, '-').toLowerCase()}.csv`;
+    a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+    a.download = `channel-decision-${(state.company || 'export').replace(/[^\w-]+/g, '-').toLowerCase()}.csv`;
     document.body.appendChild(a); a.click(); a.remove();
   }
 
-  // ------------------------------------------------------------------ small UI helpers
+  // ------------------------------------------------------------- toast and confirm
   let toastTimer;
   function toast(text, actionLabel, action) {
     const t = $('#toast');
-    t.innerHTML = esc(text);
+    t.innerHTML = `<span>${esc(text)}</span>`;
     if (actionLabel) {
       const b = document.createElement('button');
-      b.className = 'btn link'; b.style.color = '#9fc0ff'; b.style.marginLeft = '12px';
       b.textContent = actionLabel;
       b.onclick = () => { t.hidden = true; action(); };
       t.appendChild(b);
     }
     t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.hidden = true; }, 4500);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 4000);
   }
 
   function confirmBox(title, text) {
@@ -616,20 +553,20 @@
     goto(state.step || 1);
   }
 
-  // ------------------------------------------------------------------ events
+  // ------------------------------------------------------------- events
   document.addEventListener('click', (e) => {
     const g = e.target.closest('[data-goto]');
-    if (g) { goto(Number(g.dataset.goto)); return; }
-    const s = e.target.closest('.step');
-    if (s) { goto(Number(s.dataset.step)); return; }
-    if (e.target.id === 'lockBtn') { lockRules(); return; }
-    if (e.target.id === 'unlockBtn') { unlockRules(); return; }
+    if (g) return goto(Number(g.dataset.goto));
+    const tab = e.target.closest('.tab');
+    if (tab) return goto(Number(tab.dataset.step));
+    if (e.target.id === 'lockBtn') return lockRules();
+    if (e.target.id === 'unlockBtn') return unlockRules();
     const ov = e.target.closest('[data-override]');
-    if (ov) { openOverride(ov.dataset.override); return; }
-    const uo = e.target.closest('[data-undo-override]');
-    if (uo) {
-      const c = state.channels.find((x) => x.id === uo.dataset.undoOverride);
-      if (c) { addLog('info', `Override removed for “${c.name}”. The STOP stands.`); c.override = null; save(); renderAll(); }
+    if (ov) return openOverride(ov.dataset.override);
+    const undo = e.target.closest('[data-undo]');
+    if (undo) {
+      const c = state.channels.find((x) => x.id === undo.dataset.undo);
+      if (c) { addLog('info', `Override removed for ${c.name}. The stop stands.`); c.override = null; save(); renderAll(); }
       return;
     }
     const del = e.target.closest('[data-del]');
@@ -638,7 +575,7 @@
       if (i < 0) return;
       const [removed] = state.channels.splice(i, 1);
       save(); renderChannels(); renderHeader();
-      toast(`Removed “${removed.name || 'channel'}”`, 'Undo', () => { state.channels.splice(i, 0, removed); save(); renderChannels(); });
+      toast(`Removed ${removed.name || 'channel'}.`, 'Undo', () => { state.channels.splice(i, 0, removed); save(); renderChannels(); });
     }
   });
 
@@ -649,12 +586,12 @@
     const t = e.target;
     if (t.classList.contains('rule')) {
       state.rules[t.dataset.rule] = Number(t.value);
-      save(); renderThresholds(); renderLockBox(); updateCalcs();
+      save(); renderScale(); renderLockBar(); updateCalcs();
       return;
     }
     if (t.dataset.weight) {
-      state.rules.weights[t.dataset.weight] = Number(t.value);
-      save(); renderWeightTotal(); renderLockBox();
+      state.rules.weights[t.dataset.weight] = Math.max(0, Number(t.value) || 0);
+      save(); renderWeightPct(); renderLockBar();
       return;
     }
     const tr = t.closest('tr[data-id]');
@@ -663,7 +600,7 @@
       if (!c) return;
       const f = t.dataset.f;
       c[f] = (f === 'name' || f === 'evidence') ? t.value : Math.max(0, Number(t.value) || 0);
-      save(); updateCalcs(); renderStepper();
+      save(); updateCalcs();
     }
   });
   $('main').addEventListener('change', (e) => { if (e.target.closest('tr[data-id]')) updateCalcs(); });
@@ -674,29 +611,24 @@
     const inputs = $$('#channelRows input[data-f=name]');
     inputs[inputs.length - 1]?.focus();
   };
-  $('#budgetFromSpend').onclick = () => {
-    state.rules.budget = state.channels.reduce((s, c) => s + c.spend, 0);
-    save(); renderRules();
-  };
+  $('#budgetFromSpend').onclick = () => { state.rules.budget = state.channels.reduce((s, c) => s + c.spend, 0); save(); renderRules(); };
   $('#demoBtn').onclick = async () => {
-    if (await confirmBox('Load the demo company?', 'This replaces the current decision with the demo coffee roaster (8 channels, €60,000 budget).')) {
-      state = demoState(); save(); renderAll(); toast('Demo loaded. Start at step 1: set the rules.');
+    if (await confirmBox('Load the demo?', 'This replaces the current decision with a demo coffee roaster: 8 channels, €60,000 budget.')) {
+      state = demoState(); save(); renderAll(); toast('Demo loaded.');
     }
   };
   $('#resetBtn').onclick = async () => {
-    if (await confirmBox('Start an empty decision?', 'This clears the current channels and rules.')) { state = emptyState(); save(); renderAll(); }
+    if (await confirmBox('Start empty?', 'This clears the current channels and rules.')) { state = emptyState(); save(); renderAll(); }
   };
   $('#printBtn').onclick = () => window.print();
   $('#csvBtn').onclick = downloadCsv;
 
-  $('#ovReasons').addEventListener('change', (e) => { if (e.target.name === 'ovr') onReasonPick(e.target.value); });
+  $('#ovReasons').addEventListener('change', (e) => { if (e.target.name === 'ovr') pickReason(e.target.value); });
   $('#ovEvidence').addEventListener('input', validateOverride);
   $('#ovCancel').onclick = closeOverride;
   $('#ovConfirm').onclick = confirmOverride;
   addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeOverride(); $('#confirmModal').hidden = true; } });
 
-  // test hook
   window.__skt = { get state() { return state; }, decide };
-
   renderAll();
 })();

@@ -1,53 +1,52 @@
-# Stop · Keep · Test
+# Stop, Keep, Test
 
-**Topic 10 Hackathon · Challenge M3: "Where should the money go?"**
+Topic 10 Hackathon, challenge M3: Where should the money go?
 
-> *How might we help a marketing team decide, on evidence, which channels to stop, keep and test?*
+How might we help a marketing team decide, on evidence, which channels to stop, keep and test?
 
-🔗 **Live app:** https://aronasmatulevicius1-cmyk.github.io/topic10-hackathon-m3/
+Live app: https://aronasmatulevicius1-cmyk.github.io/topic10-hackathon-m3/
 
-## The problem
+## Problem
 
-The marketing budget doesn't grow, but the number of channels does. Managers keep paying for what they used last year, without evidence that it still works.
+The marketing budget does not grow, but the number of channels does. Managers keep paying for what they used last year without evidence that it still works.
 
-## What the app does
+## How it works
 
-A four-step decision tool for a marketing team:
+1. **Rules.** Set targets, weighted criteria and a pass mark, then lock them. Scores stay hidden until the rules are locked.
+2. **Evidence.** Enter last period's spend, revenue and customers for each channel, and say how the numbers were collected: measured, estimated or none.
+3. **Decision.** Each channel gets a score and a verdict:
+   - Keep: score at or above the pass mark
+   - Test: borderline, or no data. Small capped budget
+   - Stop: below the stop line, or no retests left
 
-1. **Set the rules before you see the results.** Choose targets (ROAS, cost per customer), weighted decision criteria and a **pass mark**, then **lock** them. Until you lock, no channel scores are shown.
-2. **Enter the evidence.** Spend, revenue, new customers and trend for each channel, plus how good the evidence is (measured, estimated or none).
-3. **Decide.** Every channel gets a score and a verdict:
-   - 🟢 **KEEP**: score ≥ pass mark
-   - 🟡 **TEST**: borderline, or no data → small, capped budget
-   - 🔴 **STOP**: below the stop line, or out of retests
+   Money from stopped channels moves to the others. The total budget stays the same.
+4. **Record.** A printable summary of the rules, decisions, overrides and bias flags.
 
-   The money from stopped channels is reallocated **within the same total budget**.
-4. **Decision record.** A printable, shareable record of the rules, the decisions, every override and every bias flag.
+## Course model in the app
 
-## Course theory built into the app
-
-| Theory | Where it is in the app |
+| Theory | In the app |
 |---|---|
-| **Decision criteria** | Step 1: four weighted criteria (ROAS, cost per customer, trend, strategic fit) become one 0–100 score |
-| **A pass mark set in advance** | Scores are hidden until the rules are **locked**. If someone unlocks the rules and changes the pass mark after seeing the results, it is flagged in the decision record as "rules changed after results" |
-| **Decisions under risk** | Channels with measured or estimated data: the outcomes can be calculated (ROAS, cost per customer, profit after ads), so they are scored |
-| **Decisions under uncertainty** | Channels with no data (e.g. a new channel) are **not scored**, because that would be guessing. They automatically become a small, capped **TEST** |
-| **Sunk cost** | To overrule a STOP, the manager must pick a reason. "We've already invested too much" is named as the **sunk cost fallacy** and logged as a bias flag |
-| **Escalation of commitment** | The **max retests** rule: a channel that has already missed the pass mark can't be "given one more chance" again. It becomes STOP. "Stopping would admit we were wrong" is flagged as escalation of commitment |
+| Decision criteria | Four weighted criteria (ROAS, cost per customer, trend, strategic fit) give one score from 0 to 100 |
+| Pass mark set in advance | No scores are shown until the rules are locked. Changing the rules after the results were seen is flagged in the record |
+| Decisions under risk | Measured and estimated channels have known outcomes, so they are scored |
+| Decisions under uncertainty | Channels with no data are not scored. They get a small, capped test |
+| Sunk cost | Overruling a stop requires a reason. "We have already invested too much" is named as the sunk cost fallacy |
+| Escalation of commitment | A retest limit set in advance. A channel that misses the pass mark again is stopped. "Stopping would admit we were wrong" is flagged |
 
-Legitimate reasons to overrule a STOP are also handled. A real contract keeps only the committed money, with an exit plan. New evidence turns the channel into a last-chance TEST, and the evidence must be written down.
+Valid reasons to overrule a stop are handled too. A contract keeps only the committed amount. New evidence turns the channel into a final test, and the evidence has to be written down.
 
 ## Demo
 
-Click **Load demo** for "Kava & Co", a coffee roaster with 8 channels and a €60,000 budget. Try this:
-1. Lock the rules → Decide: Google, Email and Instagram are kept. Print and Radio are stopped. The trade fair is stopped by the escalation rule. TikTok (new) becomes an uncertainty test.
-2. Click **Keep anyway…** on the trade fair → choose "We have already invested too much": the app names the sunk cost fallacy.
-3. Go back to step 1, unlock, lower the pass mark to 50 → the trade fair suddenly "passes". The decision record shows that the pass mark was moved after the results were seen.
+Click **Load demo**: Kava & Co, a coffee roaster with 8 channels and a €60,000 budget.
+
+1. Lock the rules and open Decision. Google, Email and Instagram are kept. Print and Radio are stopped. The trade fair is stopped by the retest limit. TikTok has no data, so it becomes a test.
+2. Overrule the trade fair stop and choose "We have already invested too much to stop now". The app names the sunk cost fallacy.
+3. Go back to Rules, unlock, and lower the pass mark to 50. The trade fair now passes, and the record flags that the pass mark was moved after the results were seen.
 
 ## Tech
 
-Plain HTML, CSS and JavaScript. No build step, no server, no tracking. Data stays in the browser (localStorage). Hosted on GitHub Pages.
+Plain HTML, CSS and JavaScript. No build step and no server. Data stays in the browser. Hosted on GitHub Pages.
 
 ```sh
-python3 -m http.server 8000   # then open http://localhost:8000
+python3 -m http.server 8000
 ```
