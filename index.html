@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stop · Keep · Test — evidence-based channel budgeting</title>
+  <meta name="description" content="Helps a marketing team decide, on evidence, which channels to stop, keep and test.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23182230'/><rect x='6' y='18' width='5' height='8' rx='1' fill='%23e5484d'/><rect x='13.5' y='12' width='5' height='14' rx='1' fill='%23f5a524'/><rect x='21' y='6' width='5' height='20' rx='1' fill='%2330a46c'/></svg>">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><span class="b1"></span><span class="b2"></span><span class="b3"></span></div>
+      <div>
+        <h1>Stop · Keep · Test</h1>
+        <p class="tagline">Decide on evidence which marketing channels to stop, keep and test</p>
+      </div>
+    </div>
+    <div class="meta">
+      <label class="meta-field">Company <input id="company" type="text" maxlength="60"></label>
+      <label class="meta-field">Period <input id="period" type="text" maxlength="40"></label>
+      <span id="qualityPill" class="pill"></span>
+      <button id="demoBtn" class="btn ghost small">Load demo</button>
+      <button id="resetBtn" class="btn ghost small">Start empty</button>
+    </div>
+  </header>
+
+  <nav class="stepper" aria-label="Steps">
+    <button class="step" data-step="1"><span class="num">1</span><span><b>Set the rules</b><small>before seeing results</small></span></button>
+    <button class="step" data-step="2"><span class="num">2</span><span><b>Enter the evidence</b><small>per channel</small></span></button>
+    <button class="step" data-step="3"><span class="num">3</span><span><b>Decide</b><small>stop · keep · test</small></span></button>
+    <button class="step" data-step="4"><span class="num">4</span><span><b>Decision record</b><small>share &amp; print</small></span></button>
+  </nav>
+
+  <main>
+    <!-- STEP 1: RULES -->
+    <section class="panel" data-panel="1">
+      <div class="grid-2">
+        <div class="stack">
+          <div class="card">
+            <h2>Budget for next period</h2>
+            <p class="hint">The budget does not grow. Last period's total spend is the default, and money for new tests has to come out of channels that don't earn their place.</p>
+            <div class="field-row">
+              <label>Total budget (€)<input class="rule" data-rule="budget" type="number" min="0" step="500"></label>
+              <button id="budgetFromSpend" class="btn ghost small">= last period's spend</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Targets</h2>
+            <p class="hint">What "working" means for this company, agreed before anyone looks at the channel numbers.</p>
+            <div class="field-grid">
+              <label>Target ROAS (revenue per €1)<input class="rule" data-rule="targetRoas" type="number" min="0.1" step="0.1"></label>
+              <label>Target cost per new customer (€)<input class="rule" data-rule="targetCpa" type="number" min="1" step="1"></label>
+              <label>Gross margin (%)<input class="rule" data-rule="margin" type="number" min="0" max="100" step="1"></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Decision criteria &amp; weights</h2>
+            <p class="hint">Each channel gets a 0–100 score from these criteria. Hitting a target exactly scores 80.</p>
+            <div id="weights"></div>
+            <p class="weights-total">Total weight: <b id="weightTotal"></b> <span class="muted">(weights are scaled to 100 %)</span></p>
+          </div>
+
+          <div class="card">
+            <h2>The pass mark: set in advance</h2>
+            <div class="threshold-viz" id="thresholdViz"></div>
+            <div class="field-grid">
+              <label>Pass mark: KEEP if score ≥<input class="rule" data-rule="passMark" type="number" min="1" max="100" step="1"></label>
+              <label>Stop line: STOP if score &lt;<input class="rule" data-rule="stopLine" type="number" min="0" max="100" step="1"></label>
+              <label>Max retests before STOP<input class="rule" data-rule="maxRetests" type="number" min="0" max="5" step="1"></label>
+              <label>Max budget per test (% of total)<input class="rule" data-rule="testPerChannel" type="number" min="1" max="50" step="1"></label>
+              <label>Max budget for all tests (% of total)<input class="rule" data-rule="testTotal" type="number" min="1" max="60" step="1"></label>
+            </div>
+          </div>
+
+          <div id="lockBox" class="lock-box"></div>
+        </div>
+
+        <aside class="theory">
+          <h3>📚 Course theory in this step</h3>
+          <div class="theory-item">
+            <h4>Decision criteria</h4>
+            <p>A rational decision starts by naming the criteria and how much each one matters, <em>before</em> the options are compared. Here those are ROAS, cost per customer, trend and strategic fit.</p>
+          </div>
+          <div class="theory-item">
+            <h4>A pass mark set in advance</h4>
+            <p>If the pass mark is chosen after the results are in, it tends to move until the favourite channel passes. So the app hides every score until the rules are <b>locked</b>. If you change them afterwards, the change is written into the decision record.</p>
+          </div>
+          <div class="theory-item">
+            <h4>Escalation of commitment</h4>
+            <p>"Give it one more quarter" can repeat forever. The <b>max retests</b> rule decides now how many chances a weak channel gets.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- STEP 2: EVIDENCE -->
+    <section class="panel" data-panel="2" hidden>
+      <div class="card">
+        <div class="card-head">
+          <h2>Evidence per channel: last period</h2>
+          <button id="addChannel" class="btn small">+ Add channel</button>
+        </div>
+        <p class="hint">Use the numbers you can actually show. If a channel isn't tracked, say so: set Evidence to "None". That changes how it is decided.</p>
+        <div class="table-wrap">
+          <table class="evidence">
+            <thead>
+              <tr>
+                <th>Channel</th>
+                <th class="num">Spend €</th>
+                <th class="num">Revenue €</th>
+                <th class="num">New customers</th>
+                <th class="num">Customers prev. period</th>
+                <th>Strategic fit</th>
+                <th>Evidence</th>
+                <th class="num" title="How many periods in a row has this channel already been below the pass mark?">Periods below pass mark</th>
+                <th class="num calc">ROAS</th>
+                <th class="num calc">Cost / customer</th>
+                <th class="num calc">Profit after ads</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="channelRows"></tbody>
+            <tfoot>
+              <tr><td>Total</td><td class="num" id="totSpend"></td><td class="num" id="totRevenue"></td><td class="num" id="totCustomers"></td><td colspan="4"></td><td class="num calc" id="totRoas"></td><td class="num calc" id="totCpa"></td><td class="num calc" id="totProfit"></td><td></td></tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+      <aside class="theory wide">
+        <h3>📚 Course theory in this step</h3>
+        <div class="theory-cols">
+          <div class="theory-item">
+            <h4>Decision under risk</h4>
+            <p>When a channel is <b>measured</b> (tracked sales, A/B tests), you know the likely outcomes and can calculate their value: ROAS, cost per customer, profit. Those channels are scored against the pass mark.</p>
+          </div>
+          <div class="theory-item">
+            <h4>Decision under uncertainty</h4>
+            <p>A <b>new or untracked</b> channel has no outcome data to calculate with. Pretending otherwise is guessing. The honest move is a small, capped <b>test</b> with success criteria agreed now.</p>
+          </div>
+          <div class="theory-item">
+            <h4>Estimated evidence</h4>
+            <p>Survey answers or attribution models count, but with less confidence. A channel that is kept on estimates gets a note to measure it properly next period.</p>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- STEP 3: DECIDE -->
+    <section class="panel" data-panel="3" hidden>
+      <div id="decideLocked" class="locked-state" hidden>
+        <div class="lock-icon">🔒</div>
+        <h2>Results are hidden until the rules are locked</h2>
+        <p>Set the targets, criteria and pass mark first. If you saw the scores before choosing the pass mark, it would be easy to choose one that lets your favourite channel pass.</p>
+        <button class="btn" data-goto="1">Go to step 1: set the rules</button>
+      </div>
+      <div id="decideContent" hidden>
+        <div class="summary" id="summary"></div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Verdict per channel</h2>
+            <span class="muted small-text">Pass mark <b id="pmLabel"></b> · stop line <b id="slLabel"></b> · locked rules</span>
+          </div>
+          <div id="verdicts"></div>
+        </div>
+        <div class="card">
+          <h2>Where the money goes next period</h2>
+          <p class="hint">Same total budget. Stopped channels free up money. Tests get a small capped amount, and the rest goes to channels that passed, in proportion to their spend and score.</p>
+          <div id="realloc"></div>
+        </div>
+        <aside class="theory wide">
+          <h3>📚 Course theory in this step</h3>
+          <div class="theory-cols">
+            <div class="theory-item">
+              <h4>Sunk cost</h4>
+              <p>Money already spent on a channel is gone whichever way you decide. Only <em>future</em> costs and benefits should count. To overrule a STOP, you must give a reason, and the app names the bias if the reason is a sunk cost.</p>
+            </div>
+            <div class="theory-item">
+              <h4>Escalation of commitment</h4>
+              <p>People keep investing in a failing choice to justify the earlier decision. A channel that keeps missing the pass mark runs out of retests, and the decision becomes STOP.</p>
+            </div>
+            <div class="theory-item">
+              <h4>Stop · Keep · Test</h4>
+              <p>KEEP = passed the pre-set mark. STOP = clearly failed, or out of chances. TEST = too uncertain or borderline: spend a small, affordable amount to learn.</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- STEP 4: RECORD -->
+    <section class="panel" data-panel="4" hidden>
+      <div class="record-actions">
+        <button id="printBtn" class="btn">Print / save as PDF</button>
+        <button id="csvBtn" class="btn ghost">Download CSV</button>
+      </div>
+      <article id="record" class="record card"></article>
+    </section>
+  </main>
+
+  <footer class="foot">Topic 10 Hackathon · Challenge M3 "Where should the money go?" · Data stays in your browser.</footer>
+
+  <!-- Override dialog -->
+  <div id="overrideModal" class="modal-wrap" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+      <h2 id="ovTitle"></h2>
+      <p class="hint" id="ovIntro"></p>
+      <div id="ovReasons" class="reasons"></div>
+      <div id="ovFeedback" class="feedback" hidden></div>
+      <label id="ovEvidenceWrap" hidden>What is the new evidence?<textarea id="ovEvidence" rows="2" placeholder="e.g. a new targeting setup cut cost per customer 30 % in the last 3 weeks"></textarea></label>
+      <div class="modal-actions">
+        <button id="ovCancel" class="btn ghost">Cancel — keep the STOP</button>
+        <button id="ovConfirm" class="btn danger" disabled>Overrule</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirmModal" class="modal-wrap" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <h2 id="cfTitle"></h2>
+      <p id="cfText"></p>
+      <div class="modal-actions">
+        <button id="cfCancel" class="btn ghost">Cancel</button>
+        <button id="cfOk" class="btn">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
