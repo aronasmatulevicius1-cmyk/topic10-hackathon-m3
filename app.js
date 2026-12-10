@@ -97,7 +97,7 @@
 
   function emptyState() {
     return {
-      company: '', period: '', step: 1,
+      company: '', period: (() => { const n = nextQuarter(); return `${n.q} ${n.y}`; })(), step: 1,
       rules: { ...structuredClone(DEFAULT_RULES), budget: 0 },
       locked: null, lastLockedRules: null, resultsSeen: false,
       channels: [{ id: uid(), name: '', spend: 0, revenue: 0, customers: 0, prev: 0, fit: 3, evidence: 'measured', below: 0, override: null }],
@@ -192,8 +192,10 @@
 
   // ------------------------------------------------------------- header and tabs
   function renderHeader() {
-    $('#company').value = state.company;
-    $('#period').value = state.period;
+    $$('.company-input').forEach((el) => { if (el !== document.activeElement) el.value = state.company; });
+    const { q, y } = parsePeriod(state.period);
+    $$('.period-q').forEach((el) => { el.value = q; });
+    $$('.period-y').forEach((el) => { el.value = String(y); });
     const st = $('#status');
     const phone = window.matchMedia('(max-width: 700px)').matches;
     if (!state.locked) { st.className = 'status'; st.textContent = phone ? 'Not locked' : 'Rules not locked'; return; }
@@ -226,12 +228,13 @@
     $('#budgetFromSpend').disabled = locked;
     $('#weights').innerHTML = CRITERIA.map((c) => `
       <div class="row">
-        <label for="w-${c.key}">${c.name}</label>
+        <label for="w-${c.key}"><span data-info="w-${c.key}">${c.name}</span></label>
         <div class="ctrl"><input id="w-${c.key}" type="number" min="0" max="100" step="5" data-weight="${c.key}" value="${r.weights[c.key]}" ${locked ? 'disabled' : ''}><span class="pct" id="wp-${c.key}"></span></div>
       </div>`).join('');
     renderWeightPct();
     renderScale();
     renderLockBar();
+    decorateInfo($('#weights'));
   }
 
   function renderWeightPct() {
@@ -311,20 +314,21 @@
   function renderChannels() {
     $('#channelRows').innerHTML = state.channels.map((c) => `
       <tr data-id="${c.id}">
-        <td class="c-name" data-label="Channel"><input type="text" data-f="name" value="${esc(c.name)}" placeholder="Channel name" aria-label="Channel name"></td>
-        <td class="c-num" data-label="Spend €"><input type="number" inputmode="decimal" min="0" step="100" data-f="spend" value="${c.spend}" aria-label="Spend"></td>
-        <td class="c-num" data-label="Revenue €"><input type="number" inputmode="decimal" min="0" step="100" data-f="revenue" value="${c.revenue}" aria-label="Revenue"></td>
-        <td class="c-small" data-label="New customers"><input type="number" inputmode="numeric" min="0" step="1" data-f="customers" value="${c.customers}" aria-label="New customers"></td>
-        <td class="c-small" data-label="Customers, period before"><input type="number" inputmode="numeric" min="0" step="1" data-f="prev" value="${c.prev}" aria-label="Customers in the period before"></td>
-        <td class="c-small" data-label="Strategic fit (1-5)"><select data-f="fit" aria-label="Strategic fit">${[1, 2, 3, 4, 5].map((v) => `<option ${c.fit == v ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
-        <td class="c-sel" data-label="Evidence"><select data-f="evidence" aria-label="Evidence">${Object.entries(EVIDENCE).map(([k, l]) => `<option value="${k}" ${c.evidence === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
-        <td class="c-small c-below" data-label="Missed pass mark (periods)"><input type="number" inputmode="numeric" min="0" max="12" step="1" data-f="below" value="${c.below}" aria-label="Periods that missed the pass mark"></td>
-        <td class="r out" data-label="ROAS" data-calc="roas"></td>
-        <td class="r out" data-label="Cost per customer" data-calc="cpa"></td>
-        <td class="r out" data-label="Profit after spend" data-calc="profit"></td>
+        <td class="c-name" data-label="Channel"><span class="cell-label"><span data-info="channel">Channel</span></span><input type="text" data-f="name" value="${esc(c.name)}" placeholder="Channel name" aria-label="Channel name"></td>
+        <td class="c-num" data-label="Spend €"><span class="cell-label"><span data-info="spend">Spend €</span></span><input type="number" inputmode="decimal" min="0" step="100" data-f="spend" value="${c.spend}" aria-label="Spend"></td>
+        <td class="c-num" data-label="Revenue €"><span class="cell-label"><span data-info="revenue">Revenue €</span></span><input type="number" inputmode="decimal" min="0" step="100" data-f="revenue" value="${c.revenue}" aria-label="Revenue"></td>
+        <td class="c-small" data-label="New customers"><span class="cell-label"><span data-info="customers">New customers</span></span><input type="number" inputmode="numeric" min="0" step="1" data-f="customers" value="${c.customers}" aria-label="New customers"></td>
+        <td class="c-small" data-label="Customers, period before"><span class="cell-label"><span data-info="prev">Customers, period before</span></span><input type="number" inputmode="numeric" min="0" step="1" data-f="prev" value="${c.prev}" aria-label="Customers in the period before"></td>
+        <td class="c-small" data-label="Strategic fit (1-5)"><span class="cell-label"><span data-info="fit">Strategic fit (1-5)</span></span><select data-f="fit" aria-label="Strategic fit">${[1, 2, 3, 4, 5].map((v) => `<option ${c.fit == v ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+        <td class="c-sel" data-label="Evidence"><span class="cell-label"><span data-info="evidence">Evidence</span></span><select data-f="evidence" aria-label="Evidence">${Object.entries(EVIDENCE).map(([k, l]) => `<option value="${k}" ${c.evidence === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+        <td class="c-small c-below" data-label="Missed pass mark (periods)"><span class="cell-label"><span data-info="below">Missed pass mark (periods)</span></span><input type="number" inputmode="numeric" min="0" max="12" step="1" data-f="below" value="${c.below}" aria-label="Periods that missed the pass mark"></td>
+        <td class="r out" data-label="ROAS" data-calc="roas"><span class="cell-label"><span data-info="roas">ROAS</span></span><span class="cell-val"></span></td>
+        <td class="r out" data-label="Cost per customer" data-calc="cpa"><span class="cell-label"><span data-info="cpa">Cost per customer</span></span><span class="cell-val"></span></td>
+        <td class="r out" data-label="Profit after spend" data-calc="profit"><span class="cell-label"><span data-info="profit">Profit after spend</span></span><span class="cell-val"></span></td>
         <td class="c-del"><button class="remove" data-del="${c.id}">Remove</button></td>
       </tr>`).join('');
     updateCalcs();
+    decorateInfo($('#channelRows'));
   }
 
   function updateCalcs() {
@@ -335,9 +339,9 @@
       const tr = $(`tr[data-id="${c.id}"]`);
       if (!tr) continue;
       const m = metrics(c, r);
-      $('[data-calc=roas]', tr).textContent = m.roas === null ? NA : fmt(m.roas) + 'x';
-      $('[data-calc=cpa]', tr).textContent = eur(m.cpa);
-      const p = $('[data-calc=profit]', tr);
+      $('[data-calc=roas] .cell-val', tr).textContent = m.roas === null ? NA : fmt(m.roas) + 'x';
+      $('[data-calc=cpa] .cell-val', tr).textContent = eur(m.cpa);
+      const p = $('[data-calc=profit] .cell-val', tr);
       p.textContent = c.spend || c.revenue ? eur(m.profit) : NA;
       p.classList.toggle('neg', m.profit < 0);
     }
@@ -393,11 +397,12 @@
         <td class="sc">${score}</td>
         <td class="vd"><span class="verdict ${x.verdict}">${x.verdict}${x.ov ? '<span class="over">overruled</span>' : ''}</span></td>
         <td class="reason">${x.why}${extra}</td>
-        <td class="r lp" data-label="Last period">${eur(c.spend)}</td>
-        <td class="r next nx" data-label="Next period"><b>${eur(x.newBudget)}</b><span class="delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d === 0 ? 'no change' : (d > 0 ? '+' : '-') + eur(Math.abs(d))}</span></td>
+        <td class="r lp" data-label="Last period"><span class="cell-label"><span data-info="last">Last period</span></span>${eur(c.spend)}</td>
+        <td class="r next nx" data-label="Next period"><span class="cell-label"><span data-info="next">Next period</span></span><b>${eur(x.newBudget)}</b><span class="delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d === 0 ? 'no change' : (d > 0 ? '+' : '-') + eur(Math.abs(d))}</span></td>
         <td class="act">${action}</td>
       </tr>`;
     }).join('');
+    decorateInfo($('#verdicts'));
     $('#vtLast').textContent = eur(sum(rows, (x) => x.c.spend));
     $('#vtNext').textContent = eur(B - reserve);
   }
@@ -551,9 +556,9 @@
     const active = rows.filter((x) => x.verdict !== 'STOP');
     const unmeasured = active.filter((x) => x.mode !== 'risk');
     $('#adviceFigures').innerHTML = `
-      <div class="figure"><div class="v">${eur(expRev)}</div><div class="l">Expected revenue from kept channels</div><div class="s">If last period's ROAS holds, which is optimistic for channels that get much more money. Last period, all channels: ${eur(lastRev)}.</div></div>
-      <div class="figure"><div class="v">${eur(atRisk)}</div><div class="l">At risk in tests</div><div class="s">The most the tests can lose. The upside is unknown.</div></div>
-      <div class="figure"><div class="v">${unmeasured.length} of ${active.length}</div><div class="l">Funded channels without measured data</div><div class="s">These decisions rest on estimates or on nothing.</div></div>`;
+      <div class="figure"><div class="v">${eur(expRev)}</div><div class="l"><span data-info="expRev">Expected revenue from kept channels</span></div><div class="s">If last period's ROAS holds, which is optimistic for channels that get much more money. Last period, all channels: ${eur(lastRev)}.</div></div>
+      <div class="figure"><div class="v">${eur(atRisk)}</div><div class="l"><span data-info="atRisk">At risk in tests</span></div><div class="s">The most the tests can lose. The upside is unknown.</div></div>
+      <div class="figure"><div class="v">${unmeasured.length} of ${active.length}</div><div class="l"><span data-info="unmeasured">Funded channels without measured data</span></div><div class="s">These decisions rest on estimates or on nothing.</div></div>`;
 
     // ---- do now, in order of importance
     const now = [];
@@ -632,6 +637,7 @@
       'At the next review, compare what happened with what this decision expected.'));
 
     const fill = (id, list) => { $(id).innerHTML = list.length ? list.join('') : '<li class="advice-empty">Nothing to do here.</li>'; };
+    decorateInfo($('#adviceFigures'));
     fill('#adviceNow', now);
     fill('#adviceWatch', watch);
     fill('#adviceNext', next);
@@ -660,7 +666,7 @@
   }
 
   async function downloadPdf() {
-    const step = state.step || 1;
+    const step = state.step ?? 1;
     const name = PAGE_NAMES[step];
     const btns = [$('#pdfBtn'), $('#pdfBtnPhone')];
     const labels = btns.map((b) => b.textContent);
@@ -684,6 +690,8 @@
       clone.querySelectorAll('button, .record-bar, .lock-bar .actions, .scoreline details').forEach((el) => el.remove());
       clone.querySelectorAll('details').forEach((d) => { d.open = true; });
       clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+      // The PDF renderer cannot draw the inline SVG logo, so use the PNG copy.
+      clone.querySelectorAll('svg.title-logo').forEach((s) => { const img = document.createElement('img'); img.src = 'logo.png'; img.className = 'title-logo'; img.alt = ''; s.replaceWith(img); });
 
       const landscape = step === 2 || step === 3;
       const doc = document.createElement('div');
@@ -719,6 +727,130 @@
     } finally {
       btns.forEach((b, i) => { b.disabled = false; b.textContent = labels[i]; });
     }
+  }
+
+  // ------------------------------------------------------------- info buttons
+  const INFO = {
+    company: ['Company', 'The business this decision is for. It appears on the record and in the PDF file names.'],
+    period: ['Period', 'The budget period you are deciding for. Pick the quarter and the year.'],
+    status: ['Status', 'Shows whether the rules are locked, and how many decisions were flagged as possibly biased.'],
+    budget: ['Total budget', 'All the marketing money for next period. It does not grow, so new tests are paid for by stopping weak channels.'],
+    targetRoas: ['ROAS target', 'ROAS is revenue divided by spend. A target of 3 means every €1 spent should bring €3 of revenue.'],
+    targetCpa: ['Cost per new customer', 'The most you are willing to pay to win one new customer: spend divided by new customers.'],
+    margin: ['Gross margin', 'The share of revenue left after the cost of the goods sold. It turns revenue into profit after marketing spend.'],
+    'w-roas': ['Revenue per €1 (ROAS)', 'Scores how much revenue each euro brings, compared with your target. Meeting the target exactly gives 80.'],
+    'w-cpa': ['Cost per new customer', 'Scores how cheaply the channel wins new customers, compared with your target. Meeting the target exactly gives 80.'],
+    'w-trend': ['Customer trend', 'Scores whether the channel brought more or fewer new customers than the period before. No change gives 50.'],
+    'w-fit': ['Strategic fit', 'Your own judgement from 1 to 5: does the channel reach the right customers and suit the brand?'],
+    passMark: ['Pass mark', 'A channel that scores at least this is kept. It is set before anyone sees the results, so it cannot be moved to suit a favourite.'],
+    stopLine: ['Stop line', 'A channel that scores below this is stopped. Between the stop line and the pass mark it is tested again.'],
+    maxRetests: ['Retests allowed', 'How many times a weak channel may be tested again. After that it is stopped, which prevents escalation of commitment.'],
+    testPerChannel: ['Budget per test', 'The most one test may cost, as a share of the total budget. This is the loss you can afford if the test fails.'],
+    testTotal: ['Budget for all tests', 'The most all tests together may cost, as a share of the total budget.'],
+    channel: ['Channel', 'A place where you spend marketing money, such as Google ads, influencers or a trade fair.'],
+    spend: ['Spend', 'What you paid for this channel last period.'],
+    revenue: ['Revenue', 'Sales last period that you can trace back to this channel.'],
+    customers: ['New customers', 'New customers this channel brought in last period.'],
+    prev: ['Customers, period before', 'New customers from this channel in the period before last. Used to see whether the channel is growing or shrinking.'],
+    fit: ['Strategic fit', 'Your judgement from 1 to 5: does the channel reach the right customers and suit the brand?'],
+    evidence: ['Evidence', 'Measured: tracked sales, a decision under risk. Estimated: surveys or attribution models. None: no data, so the channel is tested instead of scored, a decision under uncertainty.'],
+    below: ['Missed pass mark', 'How many periods in a row this channel has already scored below the pass mark. It drives the retest limit.'],
+    roas: ['ROAS', 'Revenue divided by spend. Worked out for you.'],
+    cpa: ['Cost per customer', 'Spend divided by new customers. Worked out for you.'],
+    profit: ['Profit after spend', 'Revenue times gross margin, minus spend. Red means the channel lost money.'],
+    vchannel: ['Channel', 'The channel, and how good its data is: measured, estimated or no data.'],
+    score: ['Score', 'A score from 0 to 100 from the weighted criteria. On the bar, the dark tick is the pass mark and the light tick is the stop line.'],
+    verdict: ['Verdict', 'Keep, Test or Stop, decided by the locked rules. A stop can be overruled, but the reason is recorded.'],
+    reason: ['Reason', 'Why the rules gave this verdict, in one line.'],
+    last: ['Last period', 'What the channel was given last period.'],
+    next: ['Next period', 'What the channel gets next period. All channels together always add up to the same total budget.'],
+    expRev: ['Expected revenue', 'Next period\'s budget for kept channels times their ROAS last period. Optimistic, because returns usually fall as spend grows.'],
+    atRisk: ['At risk in tests', 'The total test budget. If every test fails, this is the most you lose.'],
+    unmeasured: ['Without measured data', 'Funded channels whose numbers are estimates or missing. These decisions are the least certain.'],
+  };
+
+  function decorateInfo(root = document) {
+    root.querySelectorAll('[data-info]:not([data-info-done])').forEach((el) => {
+      const key = el.dataset.info;
+      if (!INFO[key]) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'info';
+      b.dataset.infoKey = key;
+      b.setAttribute('aria-label', `What is ${INFO[key][0]}?`);
+      b.setAttribute('aria-expanded', 'false');
+      b.textContent = 'i';
+      el.appendChild(b);
+      el.dataset.infoDone = '1';
+    });
+  }
+
+  let infoOpenFor = null;
+  function openInfo(btn) {
+    const pop = $('#infoPop');
+    if (infoOpenFor === btn) return closeInfo();
+    closeInfo();
+    const [title, text] = INFO[btn.dataset.infoKey];
+    $('#infoTitle').textContent = title;
+    $('#infoText').textContent = text;
+    pop.hidden = false;
+    infoOpenFor = btn;
+    btn.setAttribute('aria-expanded', 'true');
+    // Show the bar above the item; only drop below it when there is no room above.
+    const phone = window.matchMedia('(max-width: 700px)').matches;
+    const r = btn.getBoundingClientRect();
+    const w = phone ? innerWidth - 24 : pop.offsetWidth;
+    pop.style.width = phone ? w + 'px' : '';
+    const h = pop.offsetHeight;
+    const left = phone ? 12 : Math.max(12, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 12));
+    const topBar = document.querySelector('.top');
+    const minTop = (topBar && getComputedStyle(topBar).position === 'sticky' ? topBar.getBoundingClientRect().bottom : 0) + 8;
+    let top = r.top - h - 10;
+    const below = top < minTop;
+    if (below) top = r.bottom + 10;
+    pop.classList.toggle('below', below);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+    pop.style.setProperty('--ax', Math.max(14, Math.min(r.left + r.width / 2 - left, w - 14)) + 'px');
+  }
+  function closeInfo() {
+    $('#infoPop').hidden = true;
+    if (infoOpenFor) infoOpenFor.setAttribute('aria-expanded', 'false');
+    infoOpenFor = null;
+  }
+  function setupInfo() {
+    decorateInfo(document);
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('.info');
+      if (b) { e.preventDefault(); e.stopPropagation(); openInfo(b); return; }
+      if (!e.target.closest('#infoPop')) closeInfo();
+    }, true);
+    $('#infoClose').onclick = closeInfo;
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') closeInfo(); });
+    addEventListener('scroll', closeInfo, { passive: true });
+    addEventListener('resize', closeInfo);
+  }
+
+  // ------------------------------------------------------------- period: quarter and year
+  function nextQuarter() {
+    const d = new Date();
+    let q = Math.floor(d.getMonth() / 3) + 2, y = d.getFullYear();
+    if (q > 4) { q = 1; y += 1; }
+    return { q: 'Q' + q, y };
+  }
+  function parsePeriod(p) {
+    const m = /(Q[1-4])\s*(\d{4})/.exec(p || '');
+    return m ? { q: m[1], y: Number(m[2]) } : nextQuarter();
+  }
+  function fillPeriodOptions() {
+    const now = new Date().getFullYear();
+    const { y } = parsePeriod(state.period);
+    const years = [];
+    for (let i = Math.min(now - 1, y); i <= Math.max(now + 3, y); i++) years.push(i);
+    $$('.period-q').forEach((el) => { el.innerHTML = ['Q1', 'Q2', 'Q3', 'Q4'].map((q) => `<option>${q}</option>`).join(''); });
+    $$('.period-y').forEach((el) => { el.innerHTML = years.map((v) => `<option>${v}</option>`).join(''); });
+    if (!/(Q[1-4])\s*(\d{4})/.test(state.period || '')) { const n = nextQuarter(); state.period = `${n.q} ${n.y}`; save(); }
+    renderHeader();
   }
 
   // ------------------------------------------------------------- toast and confirm
@@ -780,8 +912,18 @@
     }
   });
 
-  $('#company').addEventListener('input', (e) => { state.company = e.target.value; save(); });
-  $('#period').addEventListener('input', (e) => { state.period = e.target.value; save(); });
+  $$('.company-input').forEach((el) => el.addEventListener('input', (e) => {
+    state.company = e.target.value;
+    $$('.company-input').forEach((x) => { if (x !== e.target) x.value = state.company; });
+    save();
+  }));
+  $$('.period-q, .period-y').forEach((el) => el.addEventListener('change', (e) => {
+    const box = e.target.parentElement;
+    state.period = `${$('.period-q', box).value} ${$('.period-y', box).value}`;
+    save(); renderHeader();
+  }));
+  fillPeriodOptions();
+  setupInfo();
 
   $('main').addEventListener('input', (e) => {
     const t = e.target;

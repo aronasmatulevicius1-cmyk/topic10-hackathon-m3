@@ -27,6 +27,8 @@ Market Wise helps a marketing team decide, on evidence, which channels to stop, 
 
 On a phone the same link switches to a phone layout: tabs move to a bottom bar, the tables become one card per channel, and dialogs slide up from the bottom.
 
+Every label and column header has a small **i** button. Tapping it opens a short explanation above the item. The period is picked as a quarter and a year, not typed.
+
 Every page has a **Download PDF** button that saves that page on its own as an A4 PDF, with the company, period and export time in the header.
 
 ## Course model in the app

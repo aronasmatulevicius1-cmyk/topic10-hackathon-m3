@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=16">
+  <link rel="stylesheet" href="styles.css?v=22">
   <link rel="icon" type="image/svg+xml" href="logo.svg">
   <link rel="apple-touch-icon" href="logo.png">
   <meta name="theme-color" content="#fffeef">
@@ -29,9 +29,9 @@
     <div class="top-inner">
       <button class="name" data-goto="0" title="Back to the title page">Market Wise</button>
       <div class="meta">
-        <label>Company <input id="company" type="text" maxlength="60" placeholder="Company name"></label>
-        <label>Period <input id="period" type="text" maxlength="40" placeholder="e.g. Q1 2027"></label>
-        <span id="status" class="status"></span>
+        <label><span data-info="company">Company</span> <input id="company" class="company-input" type="text" maxlength="60" placeholder="Company name"></label>
+        <span class="meta-field"><span data-info="period">Period</span> <select class="period-q" aria-label="Quarter"></select><select class="period-y" aria-label="Year"></select></span>
+        <span id="status" class="status"></span><span class="status-info" data-info="status"></span>
         <button id="pdfBtnPhone" class="btn secondary small phone-only">PDF</button>
       </div>
     </div>
@@ -73,11 +73,19 @@
         <p>Agree what counts as working before anyone sees the channel results. Scores stay hidden until you lock the rules.</p>
       </div>
 
+      <div class="form-block phone-block">
+        <h2>Company and period</h2>
+        <div class="rows">
+          <div class="row"><label><span data-info="company">Company</span></label><div class="ctrl"><input class="company-input" type="text" maxlength="60" placeholder="Company name" aria-label="Company"></div></div>
+          <div class="row"><label><span data-info="period">Period</span></label><div class="ctrl"><select class="period-q" aria-label="Quarter"></select><select class="period-y" aria-label="Year"></select></div></div>
+        </div>
+      </div>
+
       <div class="form-block">
         <h2>Budget</h2>
         <div class="rows">
           <div class="row">
-            <label for="r-budget">Total budget next period</label>
+            <label for="r-budget"><span data-info="budget">Total budget next period</span></label>
             <div class="ctrl"><span class="unit">€</span><input id="r-budget" class="rule" data-rule="budget" type="number" min="0" step="500"><button id="budgetFromSpend" class="txt">Use last period's spend</button></div>
           </div>
         </div>
@@ -87,9 +95,9 @@
       <div class="form-block">
         <h2>Targets</h2>
         <div class="rows">
-          <div class="row"><label for="r-roas">Revenue per €1 spent (ROAS)</label><div class="ctrl"><input id="r-roas" class="rule" data-rule="targetRoas" type="number" min="0.1" step="0.1"><span class="unit after">x</span></div></div>
-          <div class="row"><label for="r-cpa">Cost per new customer</label><div class="ctrl"><span class="unit">€</span><input id="r-cpa" class="rule" data-rule="targetCpa" type="number" min="1" step="1"></div></div>
-          <div class="row"><label for="r-margin">Gross margin</label><div class="ctrl"><input id="r-margin" class="rule" data-rule="margin" type="number" min="0" max="100" step="1"><span class="unit after">%</span></div></div>
+          <div class="row"><label for="r-roas"><span data-info="targetRoas">Revenue per €1 spent (ROAS)</span></label><div class="ctrl"><input id="r-roas" class="rule" data-rule="targetRoas" type="number" min="0.1" step="0.1"><span class="unit after">x</span></div></div>
+          <div class="row"><label for="r-cpa"><span data-info="targetCpa">Cost per new customer</span></label><div class="ctrl"><span class="unit">€</span><input id="r-cpa" class="rule" data-rule="targetCpa" type="number" min="1" step="1"></div></div>
+          <div class="row"><label for="r-margin"><span data-info="margin">Gross margin</span></label><div class="ctrl"><input id="r-margin" class="rule" data-rule="margin" type="number" min="0" max="100" step="1"><span class="unit after">%</span></div></div>
         </div>
       </div>
 
@@ -103,11 +111,11 @@
         <h2>Pass mark</h2>
         <div class="scale" id="scale" aria-hidden="true"></div>
         <div class="rows">
-          <div class="row"><label for="r-pass">Keep if the score is at least</label><div class="ctrl"><input id="r-pass" class="rule" data-rule="passMark" type="number" min="1" max="100" step="1"></div></div>
-          <div class="row"><label for="r-stop">Stop if the score is below</label><div class="ctrl"><input id="r-stop" class="rule" data-rule="stopLine" type="number" min="0" max="100" step="1"></div></div>
-          <div class="row"><label for="r-retest">Retests allowed before a stop</label><div class="ctrl"><input id="r-retest" class="rule" data-rule="maxRetests" type="number" min="0" max="5" step="1"></div></div>
-          <div class="row"><label for="r-tpc">Budget per test, max</label><div class="ctrl"><input id="r-tpc" class="rule" data-rule="testPerChannel" type="number" min="1" max="50" step="1"><span class="unit after">% of total</span></div></div>
-          <div class="row"><label for="r-tt">Budget for all tests, max</label><div class="ctrl"><input id="r-tt" class="rule" data-rule="testTotal" type="number" min="1" max="60" step="1"><span class="unit after">% of total</span></div></div>
+          <div class="row"><label for="r-pass"><span data-info="passMark">Keep if the score is at least</span></label><div class="ctrl"><input id="r-pass" class="rule" data-rule="passMark" type="number" min="1" max="100" step="1"></div></div>
+          <div class="row"><label for="r-stop"><span data-info="stopLine">Stop if the score is below</span></label><div class="ctrl"><input id="r-stop" class="rule" data-rule="stopLine" type="number" min="0" max="100" step="1"></div></div>
+          <div class="row"><label for="r-retest"><span data-info="maxRetests">Retests allowed before a stop</span></label><div class="ctrl"><input id="r-retest" class="rule" data-rule="maxRetests" type="number" min="0" max="5" step="1"></div></div>
+          <div class="row"><label for="r-tpc"><span data-info="testPerChannel">Budget per test, max</span></label><div class="ctrl"><input id="r-tpc" class="rule" data-rule="testPerChannel" type="number" min="1" max="50" step="1"><span class="unit after">% of total</span></div></div>
+          <div class="row"><label for="r-tt"><span data-info="testTotal">Budget for all tests, max</span></label><div class="ctrl"><input id="r-tt" class="rule" data-rule="testTotal" type="number" min="1" max="60" step="1"><span class="unit after">% of total</span></div></div>
         </div>
         <p class="note">Anything between the two lines is tested again with a capped budget.</p>
       </div>
@@ -134,17 +142,17 @@
         <table class="sheet evidence-table">
           <thead>
             <tr>
-              <th>Channel</th>
-              <th class="r">Spend €</th>
-              <th class="r">Revenue €</th>
-              <th class="r">New customers</th>
-              <th class="r">Customers, period before</th>
-              <th title="How well it reaches our segment and fits the brand, 1 to 5">Fit 1-5</th>
-              <th>Evidence</th>
-              <th class="r" title="How many periods in a row it has already missed the pass mark">Missed pass mark</th>
-              <th class="r out">ROAS</th>
-              <th class="r out">Cost per customer</th>
-              <th class="r out">Profit after spend</th>
+              <th><span data-info="channel">Channel</span></th>
+              <th class="r"><span data-info="spend">Spend €</span></th>
+              <th class="r"><span data-info="revenue">Revenue €</span></th>
+              <th class="r"><span data-info="customers">New customers</span></th>
+              <th class="r"><span data-info="prev">Customers, period before</span></th>
+              <th><span data-info="fit">Fit 1-5</span></th>
+              <th><span data-info="evidence">Evidence</span></th>
+              <th class="r"><span data-info="below">Missed pass mark</span></th>
+              <th class="r out"><span data-info="roas">ROAS</span></th>
+              <th class="r out"><span data-info="cpa">Cost per customer</span></th>
+              <th class="r out"><span data-info="profit">Profit after spend</span></th>
               <th></th>
             </tr>
           </thead>
@@ -183,12 +191,12 @@
           <table class="sheet verdicts">
             <thead>
               <tr>
-                <th>Channel</th>
-                <th class="score-col">Score</th>
-                <th>Verdict</th>
-                <th>Reason</th>
-                <th class="r">Last period</th>
-                <th class="r">Next period</th>
+                <th><span data-info="vchannel">Channel</span></th>
+                <th class="score-col"><span data-info="score">Score</span></th>
+                <th><span data-info="verdict">Verdict</span></th>
+                <th><span data-info="reason">Reason</span></th>
+                <th class="r"><span data-info="last">Last period</span></th>
+                <th class="r"><span data-info="next">Next period</span></th>
                 <th></th>
               </tr>
             </thead>
@@ -285,7 +293,8 @@
     </div>
   </div>
 
+  <div id="infoPop" class="info-pop" role="dialog" hidden><div class="info-pop-head"><strong id="infoTitle"></strong><button type="button" class="info-close" id="infoClose" aria-label="Close">Close</button></div><p id="infoText"></p></div>
   <div id="toast" class="toast" role="status" hidden></div>
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>
