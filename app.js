@@ -1,4 +1,4 @@
-/* Stop, Keep, Test: channel budget review
+/* Market Wise: evidence-based channel budgeting
  * Topic 10 Hackathon, challenge M3 "Where should the money go?"
  *
  * Course model in the app:
@@ -641,7 +641,7 @@
   }
 
   // ------------------------------------------------------------- PDF export of the current page
-  const PAGE_NAMES = { 1: 'Rules', 2: 'Evidence', 3: 'Decision', 4: 'Record', 5: 'Advice' };
+  const PAGE_NAMES = { 0: 'Overview', 1: 'Rules', 2: 'Evidence', 3: 'Decision', 4: 'Record', 5: 'Advice' };
   const slug = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   let pdfLib = null;
 
@@ -690,7 +690,7 @@
       doc.className = 'pdf-doc';
       // Usable A4 width at 96 dpi after 12 mm side margins: 273 mm landscape, 186 mm portrait.
       doc.style.width = landscape ? '1030px' : '700px';
-      doc.innerHTML = `<div class="pdf-head"><div class="t"><img class="logo" src="logo.png" alt="">Stop, Keep, Test: ${name}</div>
+      doc.innerHTML = `<div class="pdf-head"><div class="t"><img class="logo" src="logo.png" alt="">Market Wise: ${name}</div>
         <div class="m">${esc(state.company || 'Unnamed company')}${state.period ? ', ' + esc(state.period) : ''}<br>Exported ${timeStr(nowIso())}</div></div>`;
       doc.appendChild(clone);
 
@@ -748,10 +748,10 @@
     });
   }
 
-  function renderAll() {
+  function renderAll(step) {
     renderHeader();
     renderRules();
-    goto(state.step || 1);
+    goto(step ?? (state.step || 1));
   }
 
   // ------------------------------------------------------------- events
@@ -824,6 +824,7 @@
   $('#printBtn').onclick = () => window.print();
   $('#pdfBtn').onclick = downloadPdf;
   $('#pdfBtnPhone').onclick = downloadPdf;
+  $('#titleDemo').onclick = () => $('#demoBtn').click();
   $('#demoBtnPhone').onclick = () => $('#demoBtn').click();
   $('#resetBtnPhone').onclick = () => $('#resetBtn').click();
   $('#csvBtn').onclick = downloadCsv;
@@ -836,5 +837,5 @@
 
   window.matchMedia('(max-width: 700px)').addEventListener('change', renderHeader);
   window.__skt = { get state() { return state; }, decide };
-  renderAll();
+  renderAll(0); // every visit opens on the title page
 })();

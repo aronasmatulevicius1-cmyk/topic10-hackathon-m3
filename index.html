@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Stop, Keep, Test: channel budget review</title>
+  <title>Market Wise: evidence-based channel budgeting</title>
   <meta name="description" content="Decide on evidence which marketing channels to stop, keep and test.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=15">
+  <link rel="stylesheet" href="styles.css?v=16">
   <link rel="icon" type="image/svg+xml" href="logo.svg">
   <link rel="apple-touch-icon" href="logo.png">
   <meta name="theme-color" content="#fffeef">
 </head>
 <body>
   <header class="top">
-    <svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true">
+    <svg class="logo" data-goto="0" role="button" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true">
   <defs>
     <linearGradient id="lw" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#fffeef" stop-opacity="0.95"/>
@@ -27,10 +27,7 @@
   <path fill="url(#lw)" d="M15.4 53.1 L28.5 53.1 L36.3 72.6 L44.8 53.1 L52.8 53.1 L61.2 72.6 L69.1 53.1 L82.2 53.1 L67.4 84.2 L56.6 84.2 L48.8 64.4 L41.2 84.2 L30.3 84.2 Z"/>
 </svg>
     <div class="top-inner">
-      <div class="name">
-        
-        <span>Stop, Keep, Test</span>
-      </div>
+      <button class="name" data-goto="0" title="Back to the title page">Market Wise</button>
       <div class="meta">
         <label>Company <input id="company" type="text" maxlength="60" placeholder="Company name"></label>
         <label>Period <input id="period" type="text" maxlength="40" placeholder="e.g. Q1 2027"></label>
@@ -53,6 +50,22 @@
   </header>
 
   <main>
+    <!-- 0 TITLE -->
+    <section class="panel title-page" data-panel="0" hidden>
+      <svg class="title-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="tw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffeef" stop-opacity="0.95"/><stop offset="1" stop-color="#fffeef" stop-opacity="0.45"/></linearGradient></defs><rect x="2" y="2" width="96" height="96" rx="14" fill="#90c6ff" stroke="#000" stroke-width="3.5"/><path fill="#792425" d="M15 52.2 L30 21 L41 21 L48.8 40.9 L56.5 21 L67.6 21 L82.6 52.2 L69.2 52.2 L61.4 32.5 L52.9 52.2 L44.7 52.2 L36.1 32.5 L28.3 52.2 Z"/><path fill="url(#tw)" d="M15.4 53.1 L28.5 53.1 L36.3 72.6 L44.8 53.1 L52.8 53.1 L61.2 72.6 L69.1 53.1 L82.2 53.1 L67.4 84.2 L56.6 84.2 L48.8 64.4 L41.2 84.2 L30.3 84.2 Z"/></svg>
+      <h1 class="title-name">Market Wise</h1>
+      <div class="title-text">
+        <p>Market Wise helps a marketing team decide, on evidence, which channels to stop, keep and test when the budget does not grow.</p>
+        <p>You set the pass mark before any results are shown, so the decision cannot be bent to suit a favourite channel.</p>
+        <p>It names sunk-cost and escalation thinking, moves money from failing channels to proven ones and small tests, and gives you a record and next steps to download as PDF.</p>
+      </div>
+      <div class="title-actions">
+        <button class="btn" data-goto="1">Start</button>
+        <button class="btn secondary" id="titleDemo">Try the demo</button>
+      </div>
+      <p class="title-foot">Topic 10 Hackathon, challenge M3: Where should the money go?</p>
+    </section>
+
     <!-- 1 RULES -->
     <section class="panel" data-panel="1">
       <div class="intro">
@@ -273,6 +286,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" hidden></div>
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>

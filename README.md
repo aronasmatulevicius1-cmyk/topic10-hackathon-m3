@@ -1,4 +1,4 @@
-# Stop, Keep, Test
+# Market Wise
 
 Topic 10 Hackathon, challenge M3: Where should the money go?
 
@@ -9,6 +9,8 @@ Live app: https://aronasmatulevicius1-cmyk.github.io/topic10-hackathon-m3/
 ## Problem
 
 The marketing budget does not grow, but the number of channels does. Managers keep paying for what they used last year without evidence that it still works.
+
+Market Wise helps a marketing team decide, on evidence, which channels to stop, keep and test when the budget does not grow.
 
 ## How it works
 
