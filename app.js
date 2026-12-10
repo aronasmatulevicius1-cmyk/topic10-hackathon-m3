@@ -213,6 +213,7 @@
     if (step === 2) renderChannels();
     if (step === 3) renderDecision();
     if (step === 4) renderRecord();
+    if (step === 5) renderAdvice();
     window.scrollTo({ top: 0 });
   }
 
@@ -519,6 +520,123 @@
     a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
     a.download = `channel-decision-${(state.company || 'export').replace(/[^\w-]+/g, '-').toLowerCase()}.csv`;
     document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  // ------------------------------------------------------------- 5 advice
+  // Every item is built from this decision's own numbers. Nothing generic: if a
+  // situation does not apply, no advice is shown for it.
+  function renderAdvice() {
+    const locked = !!state.locked;
+    $('#adviceLocked').hidden = locked;
+    $('#adviceContent').hidden = !locked;
+    if (!locked) return;
+    if (!state.resultsSeen) { state.resultsSeen = true; save(); }
+
+    const r = state.rules;
+    const { rows, B } = decide();
+    const nm = (x) => esc(x.c.name) || 'Unnamed channel';
+    const join = (xs) => xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
+    const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0);
+    const pct = (a, b) => (b ? Math.round(a / b * 100) : 0);
+    const period = esc(state.period) || 'the next period';
+    const item = (tag, cls, title, why) => `<li>${tag ? `<span class="tag ${cls}">${tag}</span>` : ''}<b>${title}</b>${why ? `<span class="why">${why}</span>` : ''}</li>`;
+
+    // ---- figures
+    const kept = rows.filter((x) => x.verdict === 'KEEP' && x.m.roas !== null && x.mode !== 'uncertainty');
+    const expRev = sum(kept, (x) => x.newBudget * x.m.roas);
+    const lastRev = sum(rows, (x) => x.c.revenue);
+    const tests = rows.filter((x) => x.verdict === 'TEST');
+    const atRisk = sum(tests, (x) => x.newBudget);
+    const active = rows.filter((x) => x.verdict !== 'STOP');
+    const unmeasured = active.filter((x) => x.mode !== 'risk');
+    $('#adviceFigures').innerHTML = `
+      <div class="figure"><div class="v">${eur(expRev)}</div><div class="l">Expected revenue from kept channels</div><div class="s">If last period's ROAS holds, which is optimistic for channels that get much more money. Last period, all channels: ${eur(lastRev)}.</div></div>
+      <div class="figure"><div class="v">${eur(atRisk)}</div><div class="l">At risk in tests</div><div class="s">The most the tests can lose. The upside is unknown.</div></div>
+      <div class="figure"><div class="v">${unmeasured.length} of ${active.length}</div><div class="l">Funded channels without measured data</div><div class="s">These decisions rest on estimates or on nothing.</div></div>`;
+
+    // ---- do now, in order of importance
+    const now = [];
+    for (const x of rows.filter((y) => y.ov && y.ov.bias)) {
+      now.push(item('Bias', 'bias', `Reconsider keeping ${nm(x)}.`,
+        `It was kept because "${esc(x.ov.label)}" That is ${x.ov.bias.toLowerCase()}. It scored ${x.s} against a pass mark of ${r.passMark}. Stopping it frees ${eur(x.newBudget)}.`));
+    }
+    for (const l of state.log.filter((y) => y.kind === 'flag')) {
+      now.push(item('Bias', 'bias', 'Restore the original rules, or write down why they changed.', esc(l.text)));
+    }
+    const stops = rows.filter((x) => x.verdict === 'STOP');
+    if (stops.length) {
+      const outOfRetests = stops.filter((x) => x.s !== null && x.s >= r.stopLine);
+      now.push(item('Stop', 'stop', `Stop ${join(stops.map(nm))} before ${period} starts.`,
+        `Cancel bookings and tell the partners now. This frees ${eur(sum(stops, (x) => x.c.spend))}.${outOfRetests.length ? ` ${join(outOfRetests.map(nm))} used up ${outOfRetests.length === 1 ? 'its' : 'their'} retests, so do not offer another trial.` : ''}`));
+    }
+    for (const x of rows.filter((y) => y.ov && y.ov.kind === 'contract')) {
+      now.push(item('Stop', 'stop', `Give notice on ${nm(x)}.`,
+        `Only ${eur(x.ov.committed)} is committed. Make sure the contract does not renew automatically.`));
+    }
+    for (const x of tests) {
+      if (x.ov && x.ov.kind === 'test') {
+        now.push(item('Test', 'test', `Prove the new evidence for ${nm(x)}.`,
+          `It gets ${eur(x.newBudget)} as a final test. The evidence given: "${esc(x.ov.evidence)}" If it scores below ${r.passMark}, it stops.`));
+      } else if (x.mode === 'uncertainty') {
+        now.push(item('Test', 'test', `Set up tracking for ${nm(x)} before spending anything.`,
+          `Give it its own discount code or tagged links so every sale is counted. Its budget is ${eur(x.newBudget)}. If all of it is lost, the plan still works.`));
+      } else {
+        const last = x.c.below + 1 >= r.maxRetests;
+        now.push(item('Test', 'test', `Change one thing in ${nm(x)} for the retest.`,
+          `It scored ${x.s}, between ${r.stopLine} and ${r.passMark}. Change only the audience, the offer or the creative, so you know what made the difference. Budget ${eur(x.newBudget)}.${last ? ' This is its last retest.' : ''}`));
+      }
+    }
+    const raised = rows.filter((y) => y.verdict === 'KEEP' && !y.ov && y.c.spend > 0 && pct(y.newBudget - y.c.spend, y.c.spend) >= 30);
+    if (raised.length) {
+      now.push(item('Keep', 'keep', `Raise ${join(raised.map((x) => `${nm(x)} (+${pct(x.newBudget - x.c.spend, x.c.spend)}%)`))} in steps.`,
+        `Returns usually fall as spend grows. Add the money month by month, and stop adding to a channel once a new customer costs more than ${eur(r.targetCpa)}.`));
+    }
+
+    // ---- watch during the period
+    const watch = [];
+    const top = [...rows].sort((a, b) => b.newBudget - a.newBudget)[0];
+    if (top && B && top.newBudget / B >= 0.4) {
+      watch.push(item('', '', `${nm(top)} now takes ${pct(top.newBudget, B)}% of the budget.`,
+        'If it slows down, most of the plan slows with it. Check its cost per customer every month.'));
+    }
+    if (tests.length) {
+      const best = kept.sort((a, b) => b.s - a.s)[0];
+      watch.push(item('', '', `Check the ${tests.length === 1 ? 'test' : 'tests'} halfway through ${period}.`,
+        `A test that has used half its budget without new customers can stop early${best ? `, and the rest goes to ${nm(best)}` : ''}.`));
+    }
+    const estKeeps = rows.filter((x) => x.verdict === 'KEEP' && x.mode === 'estimate');
+    if (estKeeps.length) {
+      watch.push(item('', '', `Measure ${join(estKeeps.map(nm))} properly.`,
+        'They are funded on estimated figures. Give each one its own code or ask new customers where they heard of you.'));
+    }
+    if (expRev && lastRev && expRev < lastRev * 0.9) {
+      watch.push(item('', '', 'Expected revenue is lower than last period.',
+        `Kept channels are expected to bring ${eur(expRev)}, against ${eur(lastRev)} last period. The difference has to come from the tests, or the budget should be reviewed.`));
+    }
+
+    // ---- before the next review
+    const next = [];
+    next.push(item('', '', `Update "missed pass mark" for every channel that ends below ${r.passMark}.`,
+      'That counter is what stops a weak channel from getting one more chance every period.'));
+    const noData = rows.filter((x) => x.mode === 'uncertainty' && x.verdict === 'TEST');
+    if (noData.length) {
+      next.push(item('', '', `Switch ${join(noData.map(nm))} from no data to measured.`,
+        'After the test there are real numbers, so next time it gets a proper score.'));
+    }
+    next.push(item('', '', 'Lock the rules for the next period before looking at its results.',
+      state.log.some((l) => l.kind === 'flag')
+        ? 'This time the rules were changed after the results were seen. Next time, agree on them first.'
+        : 'Reuse these rules unless the strategy has changed.'));
+    next.push(item('', '', 'Keep the printed record with the budget.',
+      'At the next review, compare what happened with what this decision expected.'));
+
+    const fill = (id, list) => { $(id).innerHTML = list.length ? list.join('') : '<li class="advice-empty">Nothing to do here.</li>'; };
+    fill('#adviceNow', now);
+    fill('#adviceWatch', watch);
+    fill('#adviceNext', next);
+
+    const biasN = rows.filter((x) => x.ov && x.ov.bias).length + state.log.filter((l) => l.kind === 'flag').length;
+    $('#adviceLede').textContent = `${plural(now.length, 'action')} before ${state.period || 'the next period'} starts${biasN ? `, starting with ${plural(biasN, 'decision')} that may be biased` : ''}.`;
   }
 
   // ------------------------------------------------------------- toast and confirm

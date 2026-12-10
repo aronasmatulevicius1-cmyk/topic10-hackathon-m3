@@ -21,6 +21,7 @@ The marketing budget does not grow, but the number of channels does. Managers ke
 
    Money from stopped channels moves to the others. The total budget stays the same.
 4. **Record.** A printable summary of the rules, decisions, overrides and bias flags.
+5. **Advice.** What to do next, built from this decision's own numbers: biased decisions to reconsider, channels to stop, how to run each test, how to raise budgets safely, what to watch during the period and what to do before the next review. It also shows the expected revenue from kept channels and how much is at risk in tests.
 
 ## Course model in the app
 
@@ -31,6 +32,7 @@ The marketing budget does not grow, but the number of channels does. Managers ke
 | Decisions under risk | Measured and estimated channels have known outcomes, so they are scored |
 | Decisions under uncertainty | Channels with no data are not scored. They get a small, capped test |
 | Sunk cost | Overruling a stop requires a reason. "We have already invested too much" is named as the sunk cost fallacy |
+| Control | The Advice page turns the decision into checkpoints: stop dates, a halfway check for tests, budget limits and what to update before the next review |
 | Escalation of commitment | A retest limit set in advance. A channel that misses the pass mark again is stopped. "Stopping would admit we were wrong" is flagged |
 
 Valid reasons to overrule a stop are handled too. A contract keeps only the committed amount. New evidence turns the channel into a final test, and the evidence has to be written down.

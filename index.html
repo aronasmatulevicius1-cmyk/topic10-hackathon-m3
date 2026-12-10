@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=5">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='white'/><rect x='5' y='19' width='6' height='8' fill='%23c2362f'/><rect x='13' y='13' width='6' height='14' fill='%23b7791f'/><rect x='21' y='5' width='6' height='22' fill='%231e7a46'/></svg>">
 </head>
 <body>
@@ -29,6 +29,7 @@
       <button class="tab" data-step="2"><span class="n">2</span>Evidence</button>
       <button class="tab" data-step="3"><span class="n">3</span>Decision</button>
       <button class="tab" data-step="4"><span class="n">4</span>Record</button>
+      <button class="tab" data-step="5"><span class="n">5</span>Advice</button>
       <span class="tabs-end">
         <button id="demoBtn" class="txt">Load demo</button>
         <button id="resetBtn" class="txt">Start empty</button>
@@ -188,6 +189,42 @@
       </div>
       <article id="record" class="record"></article>
     </section>
+
+    <!-- 5 ADVICE -->
+    <section class="panel" data-panel="5" hidden>
+      <div id="adviceLocked" class="empty" hidden>
+        <h1>Lock the rules to get advice</h1>
+        <p>Advice is based on the decision, and there is no decision until the rules are locked.</p>
+        <button class="btn" data-goto="1">Go to rules</button>
+      </div>
+      <div id="adviceContent" hidden>
+        <div class="intro">
+          <h1>Advice</h1>
+          <p id="adviceLede"></p>
+        </div>
+        <div class="figures" id="adviceFigures"></div>
+        <div class="advice-block">
+          <h2>Do now</h2>
+          <ol class="advice" id="adviceNow"></ol>
+        </div>
+        <div class="advice-block">
+          <h2>Watch during the period</h2>
+          <ul class="advice" id="adviceWatch"></ul>
+        </div>
+        <div class="advice-block">
+          <h2>Before the next review</h2>
+          <ul class="advice" id="adviceNext"></ul>
+        </div>
+        <details class="theory" open>
+          <summary>Course model in this step</summary>
+          <dl>
+            <dt>Decision under risk</dt><dd>Kept channels have known returns, so the expected revenue can be calculated. Tests are a cost you choose to risk, capped in advance.</dd>
+            <dt>Control</dt><dd>A decision needs checkpoints. The review dates and stop rules turn the plan into something you can check against.</dd>
+            <dt>Sunk cost and escalation</dt><dd>Biased overrides come first in the list, because they are the decisions most likely to be wrong.</dd>
+          </dl>
+        </details>
+      </div>
+    </section>
   </main>
 
   <div id="overrideModal" class="modal-wrap" hidden>
@@ -217,6 +254,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" hidden></div>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
