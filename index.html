@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=8">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='white'/><rect x='5' y='19' width='6' height='8' fill='%23c2362f'/><rect x='13' y='13' width='6' height='14' fill='%23b7791f'/><rect x='21' y='5' width='6' height='22' fill='%231e7a46'/></svg>">
 </head>
 <body>
@@ -31,8 +31,9 @@
       <button class="tab" data-step="4"><span class="n">4</span>Record</button>
       <button class="tab" data-step="5"><span class="n">5</span>Advice</button>
       <span class="tabs-end">
-        <button id="demoBtn" class="txt">Load demo</button>
-        <button id="resetBtn" class="txt">Start empty</button>
+        <button id="demoBtn" class="txt demo-link">Load demo</button>
+        <button id="resetBtn" class="txt demo-link">Start empty</button>
+        <button id="pdfBtn" class="btn secondary small">Download PDF</button>
       </span>
     </nav>
   </header>
@@ -184,7 +185,7 @@
     <!-- 4 RECORD -->
     <section class="panel" data-panel="4" hidden>
       <div class="record-bar">
-        <button id="printBtn" class="btn">Print or save as PDF</button>
+        <button id="printBtn" class="btn secondary">Print</button>
         <button id="csvBtn" class="btn secondary">Download CSV</button>
       </div>
       <article id="record" class="record"></article>
@@ -254,6 +255,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" hidden></div>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

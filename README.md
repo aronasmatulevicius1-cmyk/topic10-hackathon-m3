@@ -23,6 +23,8 @@ The marketing budget does not grow, but the number of channels does. Managers ke
 4. **Record.** A printable summary of the rules, decisions, overrides and bias flags.
 5. **Advice.** What to do next, built from this decision's own numbers: biased decisions to reconsider, channels to stop, how to run each test, how to raise budgets safely, what to watch during the period and what to do before the next review. It also shows the expected revenue from kept channels and how much is at risk in tests.
 
+Every page has a **Download PDF** button that saves that page on its own as an A4 PDF, with the company, period and export time in the header.
+
 ## Course model in the app
 
 | Theory | In the app |
@@ -47,7 +49,7 @@ Click **Load demo**: Kava & Co, a coffee roaster with 8 channels and a €60,000
 
 ## Tech
 
-Plain HTML, CSS and JavaScript. No build step and no server. Data stays in the browser. Hosted on GitHub Pages.
+Plain HTML, CSS and JavaScript. No build step and no server. PDF export uses html2pdf.js, bundled in `vendor/` (MIT licence). Data stays in the browser. Hosted on GitHub Pages.
 
 ```sh
 python3 -m http.server 8000

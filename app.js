@@ -639,6 +639,88 @@
     $('#adviceLede').textContent = `${plural(now.length, 'action')} before ${state.period || 'the next period'} starts${biasN ? `, starting with ${plural(biasN, 'decision')} that may be biased` : ''}.`;
   }
 
+  // ------------------------------------------------------------- PDF export of the current page
+  const PAGE_NAMES = { 1: 'Rules', 2: 'Evidence', 3: 'Decision', 4: 'Record', 5: 'Advice' };
+  const slug = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  let pdfLib = null;
+
+  function loadPdfLib() {
+    if (window.html2pdf) return Promise.resolve();
+    if (!pdfLib) {
+      pdfLib = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'vendor/html2pdf.bundle.min.js';
+        s.onload = resolve;
+        s.onerror = () => { pdfLib = null; reject(new Error('PDF library did not load')); };
+        document.head.appendChild(s);
+      });
+    }
+    return pdfLib;
+  }
+
+  async function downloadPdf() {
+    const step = state.step || 1;
+    const name = PAGE_NAMES[step];
+    const btn = $('#pdfBtn');
+    btn.disabled = true;
+    btn.textContent = 'Preparing PDF';
+    try {
+      await loadPdfLib();
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      const panel = $(`.panel[data-panel="${step}"]`);
+      const clone = panel.cloneNode(true);
+      clone.removeAttribute('hidden');
+
+      // Form fields become plain text, so the PDF shows values and not input boxes.
+      const orig = $$('input, select, textarea', panel);
+      $$('input, select, textarea', clone).forEach((el, i) => {
+        const o = orig[i];
+        const span = document.createElement('span');
+        span.className = 'pdf-val';
+        span.textContent = o.tagName === 'SELECT' ? (o.options[o.selectedIndex]?.text ?? '') : o.value;
+        el.replaceWith(span);
+      });
+      clone.querySelectorAll('button, .record-bar, .lock-bar .actions, .scoreline details').forEach((el) => el.remove());
+      clone.querySelectorAll('details').forEach((d) => { d.open = true; });
+      clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+
+      const landscape = step === 2 || step === 3;
+      const doc = document.createElement('div');
+      doc.className = 'pdf-doc';
+      // Usable A4 width at 96 dpi after 12 mm side margins: 273 mm landscape, 186 mm portrait.
+      doc.style.width = landscape ? '1030px' : '700px';
+      doc.innerHTML = `<div class="pdf-head"><div class="t"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Stop, Keep, Test: ${name}</div>
+        <div class="m">${esc(state.company || 'Unnamed company')}${state.period ? ', ' + esc(state.period) : ''}<br>Exported ${timeStr(nowIso())}</div></div>`;
+      doc.appendChild(clone);
+
+      const file = `${slug(state.company || 'decision')}-${slug(name)}${state.period ? '-' + slug(state.period) : ''}.pdf`;
+      await window.html2pdf().set({
+        margin: [12, 12, 14, 12],
+        filename: file,
+        image: { type: 'jpeg', quality: 0.96 },
+        html2canvas: { scale: 2, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: landscape ? 'landscape' : 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'li', '.row', '.figure', '.lock-bar', '.theory dl', '.pdf-head'] },
+      }).from(doc).toPdf().get('pdf').then((pdf) => {
+        const n = pdf.internal.getNumberOfPages();
+        const w = pdf.internal.pageSize.getWidth(), h = pdf.internal.pageSize.getHeight();
+        for (let i = 1; i <= n; i++) {
+          pdf.setPage(i);
+          pdf.setFontSize(8);
+          pdf.setTextColor(138, 146, 155);
+          pdf.text(`${name}, page ${i} of ${n}`, w - 12, h - 7, { align: 'right' });
+        }
+      }).save();
+      toast(`Downloaded ${file}`);
+    } catch (err) {
+      console.error(err);
+      toast('Could not create the PDF. Use your browser\'s Print instead.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Download PDF';
+    }
+  }
+
   // ------------------------------------------------------------- toast and confirm
   let toastTimer;
   function toast(text, actionLabel, action) {
@@ -740,6 +822,7 @@
     if (await confirmBox('Start empty?', 'This clears the current channels and rules.')) { state = emptyState(); save(); renderAll(); }
   };
   $('#printBtn').onclick = () => window.print();
+  $('#pdfBtn').onclick = downloadPdf;
   $('#csvBtn').onclick = downloadCsv;
 
   $('#ovReasons').addEventListener('change', (e) => { if (e.target.name === 'ovr') pickReason(e.target.value); });
