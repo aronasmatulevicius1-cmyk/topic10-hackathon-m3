@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Stop, Keep, Test: channel budget review</title>
   <meta name="description" content="Decide on evidence which marketing channels to stop, keep and test.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=12">
+  <link rel="stylesheet" href="styles.css?v=15">
   <link rel="icon" type="image/svg+xml" href="logo.svg">
   <link rel="apple-touch-icon" href="logo.png">
   <meta name="theme-color" content="#fffeef">
@@ -35,6 +35,7 @@
         <label>Company <input id="company" type="text" maxlength="60" placeholder="Company name"></label>
         <label>Period <input id="period" type="text" maxlength="40" placeholder="e.g. Q1 2027"></label>
         <span id="status" class="status"></span>
+        <button id="pdfBtnPhone" class="btn secondary small phone-only">PDF</button>
       </div>
     </div>
     <nav class="tabs" aria-label="Steps">
@@ -117,7 +118,7 @@
         <p>Use numbers you can show. If a channel is not tracked, set its evidence to None.</p>
       </div>
       <div class="table-wrap">
-        <table class="sheet">
+        <table class="sheet evidence-table">
           <thead>
             <tr>
               <th>Channel</th>
@@ -136,7 +137,7 @@
           </thead>
           <tbody id="channelRows"></tbody>
           <tfoot>
-            <tr><td>Total</td><td class="r" id="totSpend"></td><td class="r" id="totRevenue"></td><td class="r" id="totCustomers"></td><td colspan="4"></td><td class="r out" id="totRoas"></td><td class="r out" id="totCpa"></td><td class="r out" id="totProfit"></td><td></td></tr>
+            <tr><td class="c-total">Total</td><td class="r" data-label="Spend" id="totSpend"></td><td class="r" data-label="Revenue" id="totRevenue"></td><td class="r" data-label="New customers" id="totCustomers"></td><td colspan="4" class="gap"></td><td class="r out" data-label="ROAS" id="totRoas"></td><td class="r out" data-label="Cost per customer" id="totCpa"></td><td class="r out" data-label="Profit after spend" id="totProfit"></td><td class="gap"></td></tr>
           </tfoot>
         </table>
       </div>
@@ -179,7 +180,7 @@
               </tr>
             </thead>
             <tbody id="verdicts"></tbody>
-            <tfoot><tr><td colspan="4">Total</td><td class="r" id="vtLast"></td><td class="r" id="vtNext"></td><td></td></tr></tfoot>
+            <tfoot><tr><td colspan="4" class="c-total">Total</td><td class="r lp" data-label="Last period" id="vtLast"></td><td class="r nx" data-label="Next period" id="vtNext"></td><td class="gap"></td></tr></tfoot>
           </table>
         </div>
         <p class="legend">On each score bar, the dark tick <i class="lg pass"></i>is the pass mark and the light tick <i class="lg stop"></i>is the stop line.</p>
@@ -239,6 +240,10 @@
         </details>
       </div>
     </section>
+    <div class="phone-tools phone-only">
+      <button id="demoBtnPhone" class="btn secondary">Load demo</button>
+      <button id="resetBtnPhone" class="btn secondary">Start empty</button>
+    </div>
   </main>
 
   <div id="overrideModal" class="modal-wrap" hidden>
@@ -268,6 +273,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" hidden></div>
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

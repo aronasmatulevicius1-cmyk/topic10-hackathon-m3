@@ -23,6 +23,8 @@ The marketing budget does not grow, but the number of channels does. Managers ke
 4. **Record.** A printable summary of the rules, decisions, overrides and bias flags.
 5. **Advice.** What to do next, built from this decision's own numbers: biased decisions to reconsider, channels to stop, how to run each test, how to raise budgets safely, what to watch during the period and what to do before the next review. It also shows the expected revenue from kept channels and how much is at risk in tests.
 
+On a phone the same link switches to a phone layout: tabs move to a bottom bar, the tables become one card per channel, and dialogs slide up from the bottom.
+
 Every page has a **Download PDF** button that saves that page on its own as an A4 PDF, with the company, period and export time in the header.
 
 ## Course model in the app

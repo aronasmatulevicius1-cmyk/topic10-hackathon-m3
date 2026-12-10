@@ -195,10 +195,11 @@
     $('#company').value = state.company;
     $('#period').value = state.period;
     const st = $('#status');
-    if (!state.locked) { st.className = 'status'; st.textContent = 'Rules not locked'; return; }
+    const phone = window.matchMedia('(max-width: 700px)').matches;
+    if (!state.locked) { st.className = 'status'; st.textContent = phone ? 'Not locked' : 'Rules not locked'; return; }
     const n = biasCount();
     st.className = 'status ' + (n ? 'bad' : 'ok');
-    st.textContent = n ? plural(n, 'bias flag') : 'Rules locked, no bias flags';
+    st.textContent = n ? plural(n, 'bias flag') : (phone ? 'Locked' : 'Rules locked, no bias flags');
   }
 
   function goto(step) {
@@ -310,18 +311,18 @@
   function renderChannels() {
     $('#channelRows').innerHTML = state.channels.map((c) => `
       <tr data-id="${c.id}">
-        <td class="c-name"><input type="text" data-f="name" value="${esc(c.name)}" placeholder="Channel name" aria-label="Channel name"></td>
-        <td class="c-num"><input type="number" min="0" step="100" data-f="spend" value="${c.spend}" aria-label="Spend"></td>
-        <td class="c-num"><input type="number" min="0" step="100" data-f="revenue" value="${c.revenue}" aria-label="Revenue"></td>
-        <td class="c-small"><input type="number" min="0" step="1" data-f="customers" value="${c.customers}" aria-label="New customers"></td>
-        <td class="c-small"><input type="number" min="0" step="1" data-f="prev" value="${c.prev}" aria-label="Customers in the period before"></td>
-        <td class="c-small"><select data-f="fit" aria-label="Strategic fit">${[1, 2, 3, 4, 5].map((v) => `<option ${c.fit == v ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
-        <td class="c-sel"><select data-f="evidence" aria-label="Evidence">${Object.entries(EVIDENCE).map(([k, l]) => `<option value="${k}" ${c.evidence === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
-        <td class="c-small"><input type="number" min="0" max="12" step="1" data-f="below" value="${c.below}" aria-label="Periods that missed the pass mark"></td>
-        <td class="r out" data-calc="roas"></td>
-        <td class="r out" data-calc="cpa"></td>
-        <td class="r out" data-calc="profit"></td>
-        <td><button class="remove" data-del="${c.id}">Remove</button></td>
+        <td class="c-name" data-label="Channel"><input type="text" data-f="name" value="${esc(c.name)}" placeholder="Channel name" aria-label="Channel name"></td>
+        <td class="c-num" data-label="Spend €"><input type="number" inputmode="decimal" min="0" step="100" data-f="spend" value="${c.spend}" aria-label="Spend"></td>
+        <td class="c-num" data-label="Revenue €"><input type="number" inputmode="decimal" min="0" step="100" data-f="revenue" value="${c.revenue}" aria-label="Revenue"></td>
+        <td class="c-small" data-label="New customers"><input type="number" inputmode="numeric" min="0" step="1" data-f="customers" value="${c.customers}" aria-label="New customers"></td>
+        <td class="c-small" data-label="Customers, period before"><input type="number" inputmode="numeric" min="0" step="1" data-f="prev" value="${c.prev}" aria-label="Customers in the period before"></td>
+        <td class="c-small" data-label="Strategic fit (1-5)"><select data-f="fit" aria-label="Strategic fit">${[1, 2, 3, 4, 5].map((v) => `<option ${c.fit == v ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+        <td class="c-sel" data-label="Evidence"><select data-f="evidence" aria-label="Evidence">${Object.entries(EVIDENCE).map(([k, l]) => `<option value="${k}" ${c.evidence === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+        <td class="c-small c-below" data-label="Missed pass mark (periods)"><input type="number" inputmode="numeric" min="0" max="12" step="1" data-f="below" value="${c.below}" aria-label="Periods that missed the pass mark"></td>
+        <td class="r out" data-label="ROAS" data-calc="roas"></td>
+        <td class="r out" data-label="Cost per customer" data-calc="cpa"></td>
+        <td class="r out" data-label="Profit after spend" data-calc="profit"></td>
+        <td class="c-del"><button class="remove" data-del="${c.id}">Remove</button></td>
       </tr>`).join('');
     updateCalcs();
   }
@@ -389,11 +390,11 @@
         : x.auto === 'STOP' ? `<button class="txt" data-override="${c.id}">Overrule</button>` : '';
       return `<tr>
         <td class="ch"><b>${esc(c.name) || 'Unnamed channel'}</b><small>${MODE[x.mode]}</small></td>
-        <td>${score}</td>
-        <td><span class="verdict ${x.verdict}">${x.verdict}${x.ov ? '<span class="over">overruled</span>' : ''}</span></td>
+        <td class="sc">${score}</td>
+        <td class="vd"><span class="verdict ${x.verdict}">${x.verdict}${x.ov ? '<span class="over">overruled</span>' : ''}</span></td>
         <td class="reason">${x.why}${extra}</td>
-        <td class="r">${eur(c.spend)}</td>
-        <td class="r next"><b>${eur(x.newBudget)}</b><span class="delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d === 0 ? 'no change' : (d > 0 ? '+' : '-') + eur(Math.abs(d))}</span></td>
+        <td class="r lp" data-label="Last period">${eur(c.spend)}</td>
+        <td class="r next nx" data-label="Next period"><b>${eur(x.newBudget)}</b><span class="delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d === 0 ? 'no change' : (d > 0 ? '+' : '-') + eur(Math.abs(d))}</span></td>
         <td class="act">${action}</td>
       </tr>`;
     }).join('');
@@ -661,9 +662,9 @@
   async function downloadPdf() {
     const step = state.step || 1;
     const name = PAGE_NAMES[step];
-    const btn = $('#pdfBtn');
-    btn.disabled = true;
-    btn.textContent = 'Preparing PDF';
+    const btns = [$('#pdfBtn'), $('#pdfBtnPhone')];
+    const labels = btns.map((b) => b.textContent);
+    btns.forEach((b) => { b.disabled = true; b.textContent = 'Preparing'; });
     try {
       await loadPdfLib();
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
@@ -716,8 +717,7 @@
       console.error(err);
       toast('Could not create the PDF. Use your browser\'s Print instead.');
     } finally {
-      btn.disabled = false;
-      btn.textContent = 'Download PDF';
+      btns.forEach((b, i) => { b.disabled = false; b.textContent = labels[i]; });
     }
   }
 
@@ -823,6 +823,9 @@
   };
   $('#printBtn').onclick = () => window.print();
   $('#pdfBtn').onclick = downloadPdf;
+  $('#pdfBtnPhone').onclick = downloadPdf;
+  $('#demoBtnPhone').onclick = () => $('#demoBtn').click();
+  $('#resetBtnPhone').onclick = () => $('#resetBtn').click();
   $('#csvBtn').onclick = downloadCsv;
 
   $('#ovReasons').addEventListener('change', (e) => { if (e.target.name === 'ovr') pickReason(e.target.value); });
@@ -831,6 +834,7 @@
   $('#ovConfirm').onclick = confirmOverride;
   addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeOverride(); $('#confirmModal').hidden = true; } });
 
+  window.matchMedia('(max-width: 700px)').addEventListener('change', renderHeader);
   window.__skt = { get state() { return state; }, decide };
   renderAll();
 })();
