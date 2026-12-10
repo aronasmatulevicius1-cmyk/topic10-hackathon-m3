@@ -141,10 +141,11 @@
     const r = state.rules;
     const rows = state.channels.map((c) => {
       const { m, parts, score } = scoreChannel(c, r);
-      const mode = c.evidence === 'none' ? 'uncertainty' : c.evidence === 'estimated' ? 'estimate' : 'risk';
+      const noData = c.evidence === 'none' || (!c.spend && !c.revenue && !c.customers);
+      const mode = noData ? 'uncertainty' : c.evidence === 'estimated' ? 'estimate' : 'risk';
       const s = score === null ? null : Math.round(score);
       let auto, why;
-      if (c.evidence === 'none' || score === null) {
+      if (noData || score === null) {
         auto = 'TEST';
         why = 'No data to score, so this is a decision under uncertainty. Small capped test.';
       } else if (score >= r.passMark) {
@@ -487,7 +488,7 @@
       </table>
 
       <h2>Reasons</h2>
-      <ul>${rows.map((x) => `<li><b>${esc(x.c.name)}, ${x.verdict.toLowerCase()}.</b> ${x.why}</li>`).join('')}</ul>
+      <ul>${rows.map((x) => `<li><b>${esc(x.c.name) || 'Unnamed channel'}, ${x.verdict.toLowerCase()}.</b> ${x.why}</li>`).join('')}</ul>
 
       <h2>Overrides and bias check</h2>
       ${overrides.length || flagged.length ? `<ul>
